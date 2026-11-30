@@ -26,7 +26,7 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitVerseApi.GitVerseApi
     new IssueTrackerError({ tracker: KIND, operation, reason, detail, ...(cause === undefined ? {} : { cause }) });
   const mapError = (operation: string) => (error: GitVerseApi.GitVerseApiError) =>
     refused(operation, error.message, error.reason, error);
-  const decode = <A>(operation: string, text: string, schema: Schema.Codec<A, unknown, never, never>) => {
+  const decode = <A>(operation: string, text: string, schema: Schema.Codec<A, unknown, never, never>): Effect.Effect<A, IssueTrackerError> => {
     const result = decodeJsonResult(schema)(text);
     return Result.isSuccess(result) ? Effect.succeed(result.success) : Effect.fail(refused(operation, "GitVerse returned an invalid response.", "failed", result.failure));
   };

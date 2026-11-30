@@ -27,7 +27,7 @@ export const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const request = <S extends Schema.Codec<unknown, unknown, never, never>>(path: string, schema: S, operation: string) =>
     api.request({ host: gitVerseHost, operation, path }).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(schema))),
+      Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(schema))),
     );
 
   const resolveRepository = Effect.fn("GitVerseSourceControlProvider.resolveRepository")(function* (input: {
@@ -94,7 +94,7 @@ export const make = Effect.gen(function* () {
       while (page !== null && result.length < limit) {
         const query = new URLSearchParams({ state: input.state === "merged" ? "closed" : input.state, head, per_page: "100", page: String(page), sort: "updated", direction: "desc" });
         const response = yield* api.page({ host: gitVerseHost, operation: "listChangeRequests", path: `${repositoryPath(repo.repository)}/pulls?${query}` });
-        const pulls = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Pull)))(response.text);
+        const pulls = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Pull)))(response.text);
         for (const raw of pulls) {
           const pull = toChangeRequest(raw);
           if (pull.headRefName !== branch || (input.state !== "all" && pull.state !== input.state)) continue;
@@ -134,7 +134,7 @@ export const make = Effect.gen(function* () {
       const [owner, name] = repository.split("/");
       const user = yield* request("/user", User, "createRepository");
       const text = yield* api.request({ host: gitVerseHost, operation: "createRepository", method: "POST", path: owner === user.login ? "/user/repos" : `/orgs/${encodeURIComponent(owner!)}/repos`, body: { name, private: input.visibility === "private", auto_init: false } });
-      return cloneUrls(yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Repository))(text));
+      return cloneUrls(yield* Schema.decodeEffect(Schema.fromJsonString(Repository))(text));
     }, (effect, input) => effect.pipe(mapError("createRepository", input.cwd))),
     getDefaultBranch: Effect.fn("GitVerseSourceControlProvider.getDefaultBranch")(function* (input) {
       const repo = yield* resolveRepository(input);
@@ -172,7 +172,7 @@ export const makeDiscovery = Effect.gen(function* () {
     type: "api", kind, label: "GitVerse",
     installHint: "Add a GitVerse token in Settings → Source control & issues.",
     probeAuth: api.request({ host: gitVerseHost, operation: "probeAuth", path: "/user" }).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(User))),
+      Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(User))),
       Effect.map((user) => providerAuth({ status: "authenticated", account: user.login, host: gitVerseHost })),
       Effect.catch((cause) => Effect.succeed(providerAuth({ status: "reason" in cause && cause.reason === "unauthenticated" ? "unauthenticated" : "unknown", host: gitVerseHost }))),
     ),

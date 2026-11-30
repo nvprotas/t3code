@@ -69,10 +69,13 @@ const make = Effect.gen(function* () {
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
       Effect.timeout(Duration.seconds(30)),
-      Effect.mapError(cause => cause instanceof GitVerseApiError ? cause : error("failed", null, cause)),
+      Effect.mapError(cause => Schema.is(GitVerseApiError)(cause) ? cause : error("failed", null, cause)),
     );
   });
-  return GitVerseApi.of({page, request: input => page(input).pipe(Effect.map(result => result.text))});
+  const request = Effect.fn("GitVerseApi.request")((input: ApiRequest) =>
+    page(input).pipe(Effect.map(result => result.text)),
+  );
+  return GitVerseApi.of({ page, request });
 });
 
 export const layer = Layer.effect(GitVerseApi, make);

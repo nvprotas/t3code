@@ -40,7 +40,7 @@ it.effect("checks use only the exact head, newest job attempts, and report appro
 }));
 
 it.effect("logs and retry use only same-repository documented job URLs", () => Effect.gen(function* () {
-  const calls: Array<{ readonly path: string; readonly method?: string }> = [];
+  const calls: Array<Parameters<GitVerseApi.GitVerseApi["Service"]["request"]>[0]> = [];
   const provider = yield* Provider.make.pipe(Effect.provide(Layer.mock(GitVerseApi.GitVerseApi)({
     request: input => { calls.push(input); return Effect.succeed(input.path.endsWith("/logs") ? "first\nsecond\nthird\n" : ""); },
   })));
