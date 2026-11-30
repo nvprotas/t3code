@@ -10,7 +10,7 @@ permissions:
 jobs:
   dmg:
     if: github.repository == 'nvprotas/t3code'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       NODE_OPTIONS: --max-old-space-size=6144
