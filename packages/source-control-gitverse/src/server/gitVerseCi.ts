@@ -4,6 +4,7 @@ import type { PullRequestCheck, PullRequestCheckStatus } from "@t3tools/contract
 export const Run = Schema.Struct({
   id: Schema.Int, index: Schema.Int, name: Schema.String,
   commit_sha: Schema.String, status: Schema.String,
+  ref: Schema.optional(Schema.String),
   started: Schema.String,
   need_approval: Schema.optional(Schema.Boolean),
 });

@@ -38,11 +38,13 @@ describe("GitVerse source control", () => {
   });
   it.effect("paginates fork selectors and filters merged state and exact repository", () => Effect.gen(function* () {
     const paths: string[] = [];
+    const otherFork = pull(4, "alice", true);
+    otherFork.head.repo.full_name = "alice/other";
     const provider = yield* make.pipe(Effect.provide(Layer.mergeAll(fs, TestHost.layer(), apiLayer({
       page: (input) => {
         paths.push(input.path);
         return Effect.succeed(paths.length === 1
-          ? { text: JSON.stringify([pull(1, "bob", true), pull(2, "alice")]), nextPage: 2 }
+          ? { text: JSON.stringify([pull(1, "bob", true), pull(2, "alice"), otherFork]), nextPage: 2 }
           : { text: JSON.stringify([pull(3, "alice", true)]), nextPage: null });
       },
     }))));
@@ -52,7 +54,26 @@ describe("GitVerse source control", () => {
     expect(Option.isSome(result[0]!.updatedAt)).toBe(true);
     expect(paths).toHaveLength(2);
     const query = new URL(paths[0]!, "https://gitverse.ru").searchParams;
-    expect(Object.fromEntries(query)).toMatchObject({ head: "alice:fork:feature/auth", state: "closed", per_page: "100", page: "1" });
+    expect(query.has("head")).toBe(false);
+    expect(Object.fromEntries(query)).toMatchObject({ state: "closed", per_page: "100", page: "1" });
+  }));
+
+  it.effect("finds an unqualified branch with a slash across list pages and limits matching pulls", () => Effect.gen(function* () {
+    const pages: string[] = [];
+    const provider = yield* make.pipe(Effect.provide(Layer.mergeAll(fs, TestHost.layer(), apiLayer({
+      page: (input) => {
+        const query = new URL(input.path, "https://gitverse.ru").searchParams;
+        expect(query.has("head")).toBe(false);
+        pages.push(query.get("page")!);
+        const matching = { ...pull(2), head: { ...pull().head, ref: "bugfix/auth" } };
+        return Effect.succeed(pages.length === 1
+          ? { text: JSON.stringify([pull()]), nextPage: 4 }
+          : { text: JSON.stringify([matching, { ...matching, number: 3 }]), nextPage: 7 });
+      },
+    }))));
+    const result = yield* provider.listChangeRequests({ cwd: "/repo", context, headSelector: "bugfix/auth", state: "open", limit: 1 });
+    expect(result.map((item) => item.number)).toEqual([2]);
+    expect(pages).toEqual(["1", "4"]);
   }));
 
   it.effect("resolves URL references independently of the checkout and numeric refs through its remote", () => Effect.gen(function* () {

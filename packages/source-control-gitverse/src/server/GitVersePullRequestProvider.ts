@@ -40,7 +40,7 @@ export const make = Effect.gen(function* () {
   });
   const mapError = (operation: string) => (error: GitVerseApi.GitVerseApiError) => new PullRequestProviderError({
     provider: KIND, operation, reason: error.status === 403 ? "forbidden" : error.reason,
-    detail: "GitVerse API request failed.", cause: error,
+    detail: error.message, cause: error,
   });
   const unsupported = (operation: string) => Effect.fail(failure(operation, `GitVerse's public API does not support ${operation}.`));
   const decode = <A>(operation: string, text: string, schema: Schema.Codec<A, unknown, never, never>) => {
@@ -107,15 +107,21 @@ export const make = Effect.gen(function* () {
     const [repo, pr, viewer] = yield* Effect.all([getRepo(input), getPull(input), getViewer(input)], { concurrency: 3 });
     return permissions(repo, pr, viewer);
   });
-  const readChecks = Effect.fn("GitVersePullRequestProvider.readChecks")(function* (input: ProviderRepositoryRef, pr: typeof Json.PullRequest.Type) {
+  const readChecks = Effect.fn("GitVersePullRequestProvider.readChecks")(function* (input: PullInput, pr: typeof Json.PullRequest.Type) {
     const runs: Array<typeof Ci.Run.Type> = [];
+    // GitVerse rejects branch filters containing a slash before authentication.
+    const query = pr.head.ref.includes("/") ? "" : `?${new URLSearchParams({ branch: pr.head.ref })}`;
+    let incomplete = false;
     let page = 1;
     for (let count = 0; count < MAX_PAGES; count++) {
-      const result = yield* readPage(input, "getChangeRequestChecks", `${repoPath(input)}/actions/runs?${new URLSearchParams({ branch: pr.head.ref })}`, page, Ci.Runs, 30);
-      runs.push(...result.value.workflow_runs.filter(run => run.commit_sha === pr.head.sha));
-      if (result.nextPage === null) break;
-      if (count === MAX_PAGES - 1) return yield* failure("getChangeRequestChecks", "GitVerse workflow runs exceeded the page limit.");
-      page = result.nextPage;
+      const result = yield* readPage(input, "getChangeRequestChecks", `${repoPath(input)}/actions/runs${query}`, page, Ci.Runs, 30);
+      runs.push(...result.value.workflow_runs.filter(run => run.commit_sha === pr.head.sha && (
+        run.ref === undefined || run.ref === `refs/heads/${pr.head.ref}` || run.ref === `refs/pull/${input.number}/head`
+      )));
+      const nextPage = result.nextPage ?? (page * 30 < result.value.total_count ? page + 1 : null);
+      if (nextPage === null) break;
+      if (count === MAX_PAGES - 1) incomplete = true;
+      page = nextPage;
     }
     const entries = yield* Effect.forEach(runs, Effect.fn("GitVersePullRequestProvider.readRunChecks")(function* (run) {
       const runEntry = { check: Ci.runCheck(run, input.repository), workflowName: run.name, at: run.started, sequence: run.id };
@@ -132,7 +138,13 @@ export const make = Effect.gen(function* () {
       return jobs.length === 0 ? [runEntry] : jobs.map(job => ({ check: Ci.check(job, input.repository), workflowName: job.workflow_name || run.name,
         at: job.completed_at || job.started_at || run.started, sequence: job.id }));
     }), { concurrency: 3 });
-    return dedupeChecks(entries.flat());
+    return [
+      ...dedupeChecks(entries.flat()),
+      ...(incomplete ? [{
+        name: "Workflow checks incomplete", status: "action-required" as const, placeholder: true,
+        description: "GitVerse workflow history exceeded the page limit. Some checks could not be listed.", url: null,
+      }] : []),
+    ];
   });
   const summary = (pr: typeof Json.PullRequest.Type) => ({ ...Json.changeRequest(pr), headSha: pr.head.sha, changedFiles: pr.changed_files });
   const filesPage = (input: PullInput, page: number) => readPage(input, "getDiff", `${pullPath(input)}/files`, page, Schema.NullOr(Schema.Array(Json.File)));

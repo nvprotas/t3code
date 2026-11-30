@@ -85,14 +85,11 @@ export const make = Effect.gen(function* () {
       const repo = yield* resolveRepository(input);
       const source = sourceSelector(input);
       const branch = source.refName;
-      const head = source?.owner
-        ? [source.owner, ...(source.repository ? [source.repository.split("/").at(-1)!] : []), branch].join(":")
-        : branch;
       const limit = input.limit ?? 100;
       const result: ChangeRequest[] = [];
       let page: number | null = 1;
       while (page !== null && result.length < limit) {
-        const query = new URLSearchParams({ state: input.state === "merged" ? "closed" : input.state, head, per_page: "100", page: String(page), sort: "updated", direction: "desc" });
+        const query = new URLSearchParams({ state: input.state === "merged" ? "closed" : input.state, per_page: "100", page: String(page), sort: "updated", direction: "desc" });
         const response = yield* api.page({ host: gitVerseHost, operation: "listChangeRequests", path: `${repositoryPath(repo.repository)}/pulls?${query}` });
         const pulls = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Pull)))(response.text);
         for (const raw of pulls) {

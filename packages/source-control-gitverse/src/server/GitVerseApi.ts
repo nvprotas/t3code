@@ -19,7 +19,9 @@ export class GitVerseApiError extends Schema.TaggedError<GitVerseApiError>()("Gi
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message() {
-    return `GitVerse ${this.operation} failed: ${this.reason}`;
+    return this.status === null
+      ? `GitVerse ${this.operation} failed: ${this.reason}`
+      : `GitVerse ${this.operation} returned HTTP ${this.status}`;
   }
 }
 
@@ -47,6 +49,10 @@ const make = Effect.gen(function* () {
     if (input.host !== "gitverse.ru" || !input.path.startsWith("/") || url?.origin !== origin || url.username || url.password) {
       return yield* error("failed");
     }
+    yield* Effect.annotateCurrentSpan({
+      "gitverse.operation": input.operation,
+      "http.request.method": input.method ?? "GET",
+    });
     const config = yield* host.settings.getWithSecrets(definition.kind).pipe(Effect.mapError(cause => error("failed", null, cause)));
     const {token} = readSourceControlHostSettings(settings, config.sourceControlHosts[definition.kind]);
     const value = yield* requireSettingsSecretLiteral(token, config.secretProviders).pipe(Effect.mapError(cause => error("unauthenticated", null, cause)));
@@ -58,6 +64,7 @@ const make = Effect.gen(function* () {
     return yield* Effect.gen(function* () {
       const response = yield* http.execute(input.body === undefined ? req : HttpClientRequest.bodyJsonUnsafe(req, input.body));
       const status = response.status;
+      yield* Effect.annotateCurrentSpan("http.response.status_code", status);
       if (status < 200 || status >= 300) {
         return yield* error(status === 401 ? "unauthenticated" : status === 404 ? "not-found" : status === 429 ? "rate-limited" : "failed", status);
       }
