@@ -35,7 +35,8 @@ jobs:
           install-args: --frozen-lockfile --filter=@t3tools/monorepo --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts... --filter=@t3tools/oxlint-plugin-t3code
       - name: Set build version
         run: |
-          version="${GITHUB_REF_NAME#build/server-v}-fork.${GITHUB_RUN_NUMBER}"
+          version="${GITHUB_REF_NAME#build/server-v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-fork\.[0-9]+$ ]]
           node scripts/update-release-package-versions.ts "$version"
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
       - name: Build server and web client
