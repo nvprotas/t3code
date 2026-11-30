@@ -1,0 +1,62 @@
+name: Fork server archives
+
+on:
+  push:
+    branches: ["build/server-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'nvprotas/t3code'
+    name: ${{ matrix.key }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { key: darwin-arm64, runner: macos-15, platform: mac, arch: arm64 }
+          - { key: linux-x64, runner: ubuntu-24.04, platform: linux, arch: x64 }
+          - { key: linux-arm64, runner: ubuntu-24.04-arm, platform: linux, arch: arm64 }
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/drop-checkout-credentials
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --filter=@t3tools/monorepo --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts... --filter=@t3tools/oxlint-plugin-t3code
+      - name: Set build version
+        run: |
+          version="${GITHUB_REF_NAME#build/server-v}-fork.${GITHUB_RUN_NUMBER}"
+          node scripts/update-release-package-versions.ts "$version"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build server and web client
+        run: |
+          vp run --filter t3 build
+          node scripts/apply-web-brand-assets.ts production apps/server/dist/client
+          node apps/server/scripts/cli.ts build-exe --verbose
+      - name: Build resource monitor
+        run: |
+          cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml
+          mkdir -p apps/server/dist/resource-monitor/${{ matrix.key }}
+          cp native/resource-monitor/target/release/t3-resource-monitor apps/server/dist/resource-monitor/${{ matrix.key }}/
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y patchelf
+      - name: Package and smoke-test server
+        run: |
+          node scripts/build-cli-archive.ts --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --version "$APP_VERSION" --output-dir release-cli
+          node scripts/smoke-cli-archive.ts --archive release-cli/*.tar.gz --expect-version "$APP_VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: t3-server-${{ matrix.key }}
+          path: release-cli/*.tar.gz
+          if-no-files-found: error
