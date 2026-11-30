@@ -6,6 +6,7 @@ import * as ForgejoDriver from "@t3tools/source-control-forgejo/server/driver";
 import * as GitCafeDriver from "@t3tools/source-control-gitcafe/server/driver";
 import * as GitHubDriver from "@t3tools/source-control-github/server/driver";
 import * as GitLabDriver from "@t3tools/source-control-gitlab/server/driver";
+import * as GitVerseDriver from "@t3tools/source-control-gitverse/server/driver";
 import * as TanStackSourceDriver from "@t3tools/source-control-tanstack-source/server/driver";
 
 /**
@@ -16,6 +17,7 @@ export const BUILT_IN_SOURCE_CONTROL_DRIVER_LIST = [
   GitHubDriver.driver,
   CursorOriginDriver.driver,
   GitLabDriver.driver,
+  GitVerseDriver.driver,
   GitCafeDriver.driver,
   TanStackSourceDriver.driver,
   ForgejoDriver.driver,

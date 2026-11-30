@@ -1,0 +1,39 @@
+name: GitVerse
+
+on:
+  pull_request:
+    paths:
+      - "packages/source-control-gitverse/**"
+      - "packages/source-control-definitions/**"
+      - "apps/server/src/sourceControl/**"
+      - ".github/workflows/gitverse.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'nvprotas/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/drop-checkout-credentials
+      - uses: ./.github/actions/setup-ci-deps
+        id: install
+        with:
+          install-args: --frozen-lockfile --filter=t3... --filter=@t3tools/monorepo --filter=@t3tools/oxlint-plugin-t3code
+      - name: Typecheck GitVerse
+        run: vp run --filter @t3tools/source-control-gitverse typecheck
+      - name: Test GitVerse
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: vp run --filter @t3tools/source-control-gitverse test
+      - name: Test server registration
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: apps/server
+        run: vp test run src/sourceControl/sourceControlDefinitions.test.ts

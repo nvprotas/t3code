@@ -1,6 +1,6 @@
 # Source control
 
-T3 Code integrates with GitHub, GitLab, Forgejo, Gitea, Bitbucket, Azure DevOps, GitCafe, and Cursor
+T3 Code integrates with GitHub, GitLab, Forgejo, Gitea, Bitbucket, Azure DevOps, GitCafe, GitVerse, and Cursor
 Origin to clone and publish repositories, create pull requests, and review changes.
 
 ## Review turn changes
@@ -142,6 +142,13 @@ sent to `git.cafe`; `CAFE_TOKEN` follows `CAFE_HOST` if you set it. Repositories
 
 Line comments are not available for GitCafe pull requests yet.
 Merging a stack lands it through GitCafe, and updating a branch restacks the layers above it.
+
+### GitVerse
+
+Open **Settings → Source control & issues**, expand **GitVerse**, and enter a personal access
+token for `gitverse.ru`. Grant it access to the repositories you use. Creating pull requests,
+submitting reviews and editing issues require write access. Git fetch and push use the Git
+credentials already configured on the server.
 
 ### TanStack Source
 
