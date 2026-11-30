@@ -39,7 +39,7 @@ jobs:
           app="$mount/T3 Code (Beta).app"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.t3tools.t3code
           executable="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
-          lipo -verify_arch arm64 "$executable"
+          lipo "$executable" -verify_arch arm64
           node scripts/smoke-desktop-app.ts --executable "$executable" --artifacts-dir "$RUNNER_TEMP/desktop-launch-check"
           cd release
           shasum -a 256 *.dmg > SHA256SUMS
