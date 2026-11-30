@@ -1,6 +1,7 @@
 name: Fork macOS DMG
 
 on:
+  workflow_call:
   push:
     branches: ["build/dmg-v*"]
 
@@ -28,6 +29,7 @@ jobs:
       - name: Build DMG
         run: |
           version="${GITHUB_REF_NAME#build/dmg-v}-fork.${GITHUB_RUN_NUMBER}"
+          if [[ "$GITHUB_REF_NAME" == release/v* ]]; then version="${GITHUB_REF_NAME#release/v}"; fi
           export APP_VERSION="$version"
           node scripts/update-release-package-versions.ts "$version"
           node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch arm64 --build-version "$version" --verbose
@@ -38,6 +40,9 @@ jobs:
           trap 'hdiutil detach "$mount" -force' EXIT
           app="$mount/T3 Code (Beta).app"
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.t3tools.t3code
+          if [[ "$GITHUB_REF_NAME" == release/v* ]]; then
+            test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${GITHUB_REF_NAME#release/v}"
+          fi
           executable="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
           lipo "$executable" -verify_arch arm64
           node scripts/smoke-desktop-app.ts --executable "$executable" --artifacts-dir "$RUNNER_TEMP/desktop-launch-check"

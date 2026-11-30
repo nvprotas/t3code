@@ -1,6 +1,7 @@
 name: GitVerse
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - "packages/source-control-gitverse/**"

@@ -1,0 +1,61 @@
+name: Fork release
+
+on:
+  push:
+    branches: ["release/v*-fork.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'nvprotas/t3code'
+    uses: ./.github/workflows/gitverse.yml
+  servers:
+    if: github.repository == 'nvprotas/t3code'
+    uses: ./.github/workflows/fork-server.yml
+  desktop:
+    if: github.repository == 'nvprotas/t3code'
+    uses: ./.github/workflows/fork-dmg.yml
+  android:
+    if: github.repository == 'nvprotas/t3code'
+    uses: ./.github/workflows/android-ssh-apk.yml
+    permissions:
+      contents: write
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+
+  publish:
+    needs: [verify, servers, desktop, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Publish five verified artifacts and their checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#release/v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-fork\.[0-9]+$ ]]
+          mkdir dist
+          for arch in linux-arm64 linux-x64 darwin-arm64; do
+            cp "artifacts/t3-server-$arch/t3-$version-$arch.tar.gz" dist/
+          done
+          (cd artifacts/t3-desktop-macos-arm64 && sha256sum -c SHA256SUMS)
+          cp artifacts/t3-desktop-macos-arm64/*.dmg "dist/T3-Code-$version-macos-arm64.dmg"
+          cp artifacts/t3code-android-ssh/t3code-ssh.apk dist/
+          cd dist
+          sha256sum *.tar.gz *.dmg *.apk > SHA256SUMS
+          gh release create "v$version" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "T3 Code $version" \
+            --notes "Fixes GitVerse pull requests and CI for branch names containing slashes. Includes macOS (Apple Silicon) desktop and server, Linux servers (x64 and arm64), and the Android SSH APK."
+          gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | [(.digest | sub("^sha256:"; "")), .name] | join("  ")' > "$RUNNER_TEMP/published.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/published.sha256")" -eq 6
+          sha256sum -c "$RUNNER_TEMP/published.sha256"

@@ -408,7 +408,10 @@ export function buildRemoteT3RunnerScript(input?: RemoteT3RunnerOptions): string
     throw new SshInvalidArchiveVersionError({ archiveVersion });
   }
   // Strip the `/v<version>` the helper appends: the script builds URLs itself.
-  const releaseBaseUrl = cliReleaseDownloadBaseUrl("", input?.releaseBaseUrl ?? undefined).replace(
+  const defaultForkMirror = /-fork\.\d+$/.test(archiveVersion)
+    ? "https://github.com/nvprotas/t3code/releases/download"
+    : undefined;
+  const releaseBaseUrl = cliReleaseDownloadBaseUrl("", input?.releaseBaseUrl ?? defaultForkMirror).replace(
     /\/v$/u,
     "",
   );

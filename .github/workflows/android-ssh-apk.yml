@@ -3,6 +3,14 @@ name: Android SSH APK
 # Fork-only: builds the preview-variant APK with the SSH connection module.
 # Drop before proposing anything upstream.
 on:
+  workflow_call:
+    secrets:
+      ANDROID_KEYSTORE_B64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
+      ANDROID_KEY_ALIAS:
+        required: true
   push:
     branches:
       - android-ssh
@@ -20,6 +28,7 @@ concurrency:
 
 jobs:
   changed:
+    if: ${{ !startsWith(github.ref_name, 'release/v') }}
     name: Check changed files
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -147,6 +156,10 @@ jobs:
           key: android-ssh-apk
           max-size: 2G
 
+      - name: Set fork release version
+        if: startsWith(github.ref_name, 'release/v')
+        run: echo "T3CODE_MOBILE_VERSION=${GITHUB_REF_NAME#release/v}" >> "$GITHUB_ENV"
+
       - name: Generate Android project
         if: ${{ !cancelled() }}
         working-directory: apps/mobile
@@ -252,7 +265,7 @@ jobs:
       # The tag deliberately does not start with "v": upstream release tooling
       # treats every v* tag as a desktop release.
       - name: Publish release
-        if: ${{ success() }}
+        if: ${{ success() && !startsWith(github.ref_name, 'release/v') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

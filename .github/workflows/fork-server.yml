@@ -1,6 +1,7 @@
 name: Fork server archives
 
 on:
+  workflow_call:
   push:
     branches: ["build/server-v*"]
 
@@ -35,7 +36,7 @@ jobs:
           install-args: --frozen-lockfile --filter=@t3tools/monorepo --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts... --filter=@t3tools/oxlint-plugin-t3code
       - name: Set build version
         run: |
-          version="${GITHUB_REF_NAME#build/server-v}"
+          version="${GITHUB_REF_NAME##*v}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-fork\.[0-9]+$ ]]
           node scripts/update-release-package-versions.ts "$version"
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
