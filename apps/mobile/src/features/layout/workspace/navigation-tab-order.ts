@@ -1,9 +1,23 @@
 import { msg } from "gt-react-native";
 
-export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "issues", "usage"] as const;
+export const NAVIGATION_TAB_ORDER = [
+  "threads",
+  "office",
+  "pullRequests",
+  "issues",
+  "usage",
+] as const;
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
+
+const PAGE_TABS = ["office", "usage", "workflows"] as const;
+export type PageTab = (typeof PAGE_TABS)[number];
+
+/** Tabs that are one page rather than a list beside a detail column. */
+export function isPageTab(value: unknown): value is PageTab {
+  return PAGE_TABS.some((tab) => tab === value);
+}
 
 const SHARED_SLOT_TABS = ["pullRequests", "issues"] as const;
 export type SharedSlotTab = (typeof SHARED_SLOT_TABS)[number];
@@ -14,10 +28,10 @@ export function isSharedSlotTab(value: unknown): value is SharedSlotTab {
 
 /**
  * Pull requests and issues share one slot in the tab bar. The open one holds it, or else the one
- * opened last; this returns the other, which the bar leaves out.
+ * opened last, or else issues; this returns the other, which the bar leaves out.
  */
 export function sharedSlotAbsentee(selected: NavigationTab, last: unknown): SharedSlotTab {
-  const holder = isSharedSlotTab(selected) ? selected : last === "issues" ? last : "pullRequests";
+  const holder = isSharedSlotTab(selected) ? selected : last === "pullRequests" ? last : "issues";
   return holder === "issues" ? "pullRequests" : "issues";
 }
 
@@ -29,6 +43,7 @@ export function navigationCustomizationAvailable(
 
 export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string>> = {
   threads: msg("Threads", { $context: "navigation tab, list of chat threads" }),
+  office: msg("Office", { $context: "navigation tab, pixel office of agents at work" }),
   pullRequests: msg("Pulls", { $context: "navigation tab, pull requests" }),
   issues: msg("Issues", { $context: "navigation tab, issues from an issue tracker" }),
   workflows: msg("Workflows", { $context: "navigation tab, durable workflow runs" }),

@@ -20,12 +20,11 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { m as resolveMessage } from "../../i18n/messages";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import {
   createEnvironmentCommand,
   isAtomCommandInterrupted,
@@ -61,6 +60,7 @@ import { hasCloudPublicConfig, resolveRelayClerkTokenOptions } from "../cloud/pu
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { runtime } from "../../lib/runtime";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
@@ -188,23 +188,123 @@ function useNotificationsReady(): boolean {
 }
 
 export function SettingsNotificationsRouteScreen() {
-  const gt = useGT();
   if (!hasCloudPublicConfig()) {
-    return (
-      <SettingsScreen title={gt("Notifications")}>
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="px-5 pt-4"
-        >
-          <Text className="text-base text-foreground-muted">
-            {gt("Notifications require {product} in this app build.", { product: "T3 Connect" })}
-          </Text>
-        </ScrollView>
-      </SettingsScreen>
-    );
+    return <LocalSettingsNotificationsRouteScreen />;
   }
 
   return <ConfiguredSettingsNotificationsRouteScreen />;
+}
+
+// Builds without T3 Connect cannot receive relay pushes, so the app posts
+// notifications itself from the live connection (LocalThreadNotificationsWorker).
+function LocalSettingsNotificationsRouteScreen() {
+  const gt = useGT();
+  const preferencesResult = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const [requesting, setRequesting] = useState(false);
+  const enabled =
+    AsyncResult.isSuccess(preferencesResult) &&
+    preferencesResult.value.localThreadNotificationsEnabled === true;
+  const liveUpdatesEnabled =
+    AsyncResult.isSuccess(preferencesResult) &&
+    preferencesResult.value.liveActivitiesEnabled !== false;
+
+  const handleChange = useCallback(
+    async (next: boolean) => {
+      if (!next) {
+        void savePreferences({ localThreadNotificationsEnabled: false });
+        return;
+      }
+      setRequesting(true);
+      const result = await settleAsyncResult(() =>
+        runtime.runPromiseExit(requestAgentNotificationPermission),
+      );
+      setRequesting(false);
+      if (result._tag === "Failure") {
+        if (!isAtomCommandInterrupted(result)) {
+          const error = squashAtomCommandFailure(result);
+          Dialog.alert(
+            gt("Notifications unavailable"),
+            error instanceof Error
+              ? error.message
+              : gt("Could not request notification permission."),
+          );
+        }
+        return;
+      }
+      if (result.value.type === "granted") {
+        void savePreferences({ localThreadNotificationsEnabled: true });
+        return;
+      }
+      if (result.value.type === "unsupported") {
+        Dialog.alert(
+          gt("Notifications unavailable"),
+          gt("Notifications are unavailable on this platform."),
+        );
+        return;
+      }
+      Dialog.alert(
+        gt("Notifications disabled"),
+        gt("Notifications were denied for this app. Open Settings to enable them."),
+        [
+          { text: gt("Cancel"), style: "cancel" },
+          { text: gt("Open Settings"), onPress: () => void Linking.openSettings() },
+        ],
+      );
+    },
+    [gt, savePreferences],
+  );
+
+  return (
+    <SettingsScreen title={gt("Notifications")}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        className="flex-1"
+        contentContainerClassName="gap-6 px-5 pt-4"
+      >
+        <SettingsSection title={gt("Agent activity")}>
+          <SettingsSwitchRow
+            icon="bell.badge"
+            label={gt("Thread Notifications")}
+            subtitle={gt(
+              "When a thread finishes, fails, or needs input. Works while the app stays connected; this build has no T3 Connect push.",
+            )}
+            disabled={requesting || !AsyncResult.isSuccess(preferencesResult)}
+            value={enabled}
+            onValueChange={(next) => void handleChange(next)}
+          />
+          {Platform.OS === "android" ? (
+            <SettingsSwitchRow
+              icon="bolt.circle"
+              label={gt("Agent Live Updates")}
+              subtitle={gt(
+                "Show Working, requests for input, and completed runs beside the clock.",
+              )}
+              disabled={!enabled}
+              value={enabled && liveUpdatesEnabled}
+              onValueChange={(next) => void savePreferences({ liveActivitiesEnabled: next })}
+            />
+          ) : null}
+          {supportsAndroidLiveUpdateSettings() ? (
+            <SettingsRow
+              icon="gearshape"
+              label={gt("Android Live Update settings")}
+              onPress={() => {
+                void openAndroidLiveUpdateSettings().catch(() => {
+                  Dialog.alert(
+                    gt("Couldn't open Settings"),
+                    gt(
+                      "Open Android Settings, select T3 Code, then enable Live Updates in Notifications.",
+                    ),
+                  );
+                });
+              }}
+            />
+          ) : null}
+        </SettingsSection>
+      </ScrollView>
+    </SettingsScreen>
+  );
 }
 
 function ConfiguredSettingsNotificationsRouteScreen() {
