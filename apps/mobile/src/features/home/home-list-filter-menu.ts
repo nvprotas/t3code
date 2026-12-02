@@ -31,6 +31,11 @@ export interface HomeListFilterMenuProject {
   readonly label: string;
 }
 
+export const threadSortLabels = {
+  default: msg("Default order"),
+  activity: msg("By last activity"),
+};
+
 export function buildHomeListFilterMenuItems(
   props: {
     readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
@@ -38,6 +43,8 @@ export function buildHomeListFilterMenuItems(
     readonly selectedEnvironmentId: EnvironmentId | null;
     readonly selectedProjectKey: string | null;
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
+    readonly sortByActivity: boolean;
+    readonly onSortByActivityChange: (enabled: boolean) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
   },
   resolve: MessageResolver = m,
@@ -86,5 +93,23 @@ export function buildHomeListFilterMenuItems(
     });
   }
 
+  items.push({
+    id: "sort",
+    title: resolve(msg("Sort threads")),
+    items: [
+      {
+        id: "sort:default",
+        title: resolve(threadSortLabels.default),
+        selected: !props.sortByActivity,
+        onPress: () => props.onSortByActivityChange(false),
+      },
+      {
+        id: "sort:activity",
+        title: resolve(threadSortLabels.activity),
+        selected: props.sortByActivity,
+        onPress: () => props.onSortByActivityChange(true),
+      },
+    ],
+  });
   return items;
 }

@@ -386,6 +386,53 @@ describe("getThreadListV2OrderedSection", () => {
 });
 
 describe("buildThreadListV2Items", () => {
+  it("sorts each shelf by activity while keeping the shelves in order", () => {
+    const makePair = (name: string, fields: Partial<EnvironmentThreadShell> = {}) =>
+      ["old", "new"].map((age) => {
+        const id = ThreadId.make(`${name}-${age}`);
+        return makeThread({
+          id,
+          title: id,
+          ...fields,
+          latestUserMessageAt:
+            age === "old" ? "2026-06-01T10:00:00.000Z" : "2026-06-01T23:00:00.000Z",
+        });
+      });
+    const layout = buildThreadListV2Items({
+      threads: [
+        ...makePair("settled", { settledOverride: "settled", settledAt: NOW }),
+        ...makePair("snoozed", {
+          snoozedAt: NOW,
+          snoozedUntil: "2026-06-03T09:00:00.000Z",
+        }),
+        ...makePair("working"),
+        ...makePair("active"),
+        ...makePair("pinned", { pinnedAt: NOW, pinOrderKey: "a" }),
+      ],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      sortByActivity: true,
+      workingShelfEnabled: true,
+      workingShelfExpanded: true,
+      snoozedShelfExpanded: true,
+      isWorking: (thread) => thread.id.startsWith("working"),
+    });
+
+    expect(layout.items.map(({ thread }) => thread.id)).toEqual([
+      "pinned-new",
+      "pinned-old",
+      "active-new",
+      "active-old",
+      "working-new",
+      "working-old",
+      "snoozed-new",
+      "snoozed-old",
+      "settled-new",
+      "settled-old",
+    ]);
+  });
+
   it("hides snoozed threads and counts them — visibility parity with web", () => {
     const layout = buildThreadListV2Items({
       threads: [

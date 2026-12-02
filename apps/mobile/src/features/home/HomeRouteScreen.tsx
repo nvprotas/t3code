@@ -118,6 +118,7 @@ export function HomeRouteScreen() {
     options: listOptions,
     setSelectedEnvironmentId,
     setSelectedProjectKey,
+    setSortByActivity,
   } = useHomeListOptions(availableEnvironmentIds);
   const selectedEnvironmentId = listOptions.selectedEnvironmentId;
   const projectScopes = useMemo(
@@ -173,7 +174,10 @@ export function HomeRouteScreen() {
             accessibilityLabel: gt("Search threads"),
           }}
           filter={{
-            customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
+            customized:
+              selectedEnvironmentId !== null ||
+              selectedProjectKey !== null ||
+              listOptions.sortByActivity,
             items: buildHomeListFilterMenuItems(
               {
                 environments,
@@ -182,6 +186,8 @@ export function HomeRouteScreen() {
                 selectedProjectKey,
                 onEnvironmentChange: setSelectedEnvironmentId,
                 onProjectChange: setSelectedProjectKey,
+                sortByActivity: listOptions.sortByActivity,
+                onSortByActivityChange: setSortByActivity,
               },
               m,
             ),
@@ -231,6 +237,8 @@ export function HomeRouteScreen() {
           searchQuery={searchQuery}
           selectedEnvironmentId={selectedEnvironmentId}
           selectedProjectKey={selectedProjectKey}
+          sortByActivity={listOptions.sortByActivity}
+          onSortByActivityChange={setSortByActivity}
           threads={threads}
           visible={visible}
         />

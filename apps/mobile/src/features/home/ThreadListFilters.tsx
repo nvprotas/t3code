@@ -1,8 +1,9 @@
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { Pressable, ScrollView } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { threadSortLabels } from "./home-list-filter-menu";
 import type {
   HomeListFilterMenuEnvironment,
   HomeListFilterMenuProject,
@@ -14,11 +15,14 @@ export function ThreadListFilters(props: {
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
+  readonly sortByActivity: boolean;
+  readonly onSortByActivityChange: (enabled: boolean) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
   readonly gutter: number;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const selectedEnvironment = props.environments.find(
     (environment) => environment.environmentId === props.selectedEnvironmentId,
   );
@@ -86,6 +90,24 @@ export function ThreadListFilters(props: {
             if (project) props.onProjectChange(project.key);
           }
         }}
+      />
+      <ListFilterMenu
+        label={m(props.sortByActivity ? threadSortLabels.activity : threadSortLabels.default)}
+        accessibilityLabel={gt("Sort threads")}
+        active={props.sortByActivity}
+        actions={[
+          {
+            id: "default",
+            title: m(threadSortLabels.default),
+            state: props.sortByActivity ? "off" : "on",
+          },
+          {
+            id: "activity",
+            title: m(threadSortLabels.activity),
+            state: props.sortByActivity ? "on" : "off",
+          },
+        ]}
+        onSelect={(id) => props.onSortByActivityChange(id === "activity")}
       />
       {props.selectedEnvironmentId !== null || props.selectedProjectKey !== null ? (
         <Pressable

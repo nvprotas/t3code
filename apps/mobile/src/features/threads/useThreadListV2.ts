@@ -58,6 +58,7 @@ export function useThreadListV2(input: {
   readonly activeReorderEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly queuedThreadKeys: ReadonlySet<string>;
   readonly settledLimit: number;
+  readonly sortByActivity?: boolean;
   readonly now: string;
   readonly pendingOrder: LayoutInput["pendingOrder"];
   readonly shelfPreferencesLoaded: boolean;
@@ -83,6 +84,7 @@ export function useThreadListV2(input: {
   );
   // Compute move availability per section; per-row planning is quadratic.
   const moveAvailability = useMemo(() => {
+    if (input.sortByActivity) return undefined;
     const sectionAvailability = (section: "pinned" | "active") =>
       computeThreadMoveAvailability({
         allThreads: threads,
@@ -107,6 +109,7 @@ export function useThreadListV2(input: {
   }, [
     threads,
     input.pendingOrder,
+    input.sortByActivity,
     input.pinReorderEnvironmentIds,
     input.activeReorderEnvironmentIds,
     layoutTime,
@@ -145,6 +148,7 @@ export function useThreadListV2(input: {
         snoozeEnvironmentIds: input.snoozeEnvironmentIds,
         queuedThreadKeys: input.queuedThreadKeys,
         settledLimit: input.settledLimit,
+        sortByActivity: input.sortByActivity,
         now: layoutTime,
         workingShelfEnabled,
         workingShelfExpanded: input.workingShelfExpanded,
@@ -177,6 +181,7 @@ export function useThreadListV2(input: {
       input.snoozeEnvironmentIds,
       input.queuedThreadKeys,
       input.settledLimit,
+      input.sortByActivity,
       layoutTime,
       workingShelfEnabled,
       input.workingShelfExpanded,
@@ -215,6 +220,7 @@ export function useThreadListV2(input: {
       buildThreadListV2ListItems({
         items: layout.items,
         pendingTasks,
+        sortByActivity: input.sortByActivity,
         workingCount: layout.workingCount,
         workingShelfExpanded: input.workingShelfExpanded,
         workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
@@ -234,6 +240,7 @@ export function useThreadListV2(input: {
     [
       layout,
       pendingTasks,
+      input.sortByActivity,
       input.workingShelfExpanded,
       input.snoozedShelfExpanded,
       input.settledShelfExpanded,

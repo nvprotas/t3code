@@ -358,16 +358,14 @@ function parseTimestampMs(isoDate: string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-function sortThreadsForListV2<
-  T extends {
-    readonly id: string;
-    readonly createdAt: string;
-    readonly unsettledAt?: string | null | undefined;
-    readonly activeOrderKey?: string | null | undefined;
-    readonly environmentId?: string | undefined;
-  },
->(threads: readonly T[]): T[] {
-  return sortActiveThreadsByOrderKey(threads);
+function sortByLastActivity(threads: readonly EnvironmentThreadShell[]): EnvironmentThreadShell[] {
+  return threads
+    .map((thread) => ({
+      thread,
+      timestamp: parseTimestampMs(resolveThreadActivityTimestamp(thread) ?? thread.createdAt),
+    }))
+    .sort((left, right) => right.timestamp - left.timestamp)
+    .map(({ thread }) => thread);
 }
 
 export function getThreadListV2OrderedSection(input: {
@@ -558,6 +556,7 @@ export function threadListV2ListItemsAreEqual(
 function resolveThreadListV2ItemTimeLabel(
   item: ThreadListV2Item,
   showSnoozeWakeLabel: boolean,
+  sortByActivity: boolean | undefined,
   resolve: MessageResolver,
 ): string {
   const { thread, variant, snoozed } = item;
@@ -570,7 +569,9 @@ function resolveThreadListV2ItemTimeLabel(
   )
     return "";
   const settledTimestamp =
-    variant === "slim" && !snoozed ? resolveSettledThreadTimestamp(thread) : null;
+    !sortByActivity && variant === "slim" && !snoozed
+      ? resolveSettledThreadTimestamp(thread)
+      : null;
   return relativeTime(
     settledTimestamp ?? resolveThreadActivityTimestamp(thread) ?? thread.createdAt,
     undefined,
@@ -581,6 +582,7 @@ function resolveThreadListV2ItemTimeLabel(
 export function buildThreadListV2ListItems(input: {
   readonly items: ReadonlyArray<ThreadListV2Item>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
+  readonly sortByActivity?: boolean;
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
   readonly workingShelfHeaderIndex?: number | null;
@@ -621,7 +623,12 @@ export function buildThreadListV2ListItems(input: {
       key: `v2-thread:${item.thread.environmentId}:${item.thread.id}`,
       item,
       snoozeWakeLabelText,
-      timeLabel: resolveThreadListV2ItemTimeLabel(item, snoozeWakeLabelText !== undefined, resolve),
+      timeLabel: resolveThreadListV2ItemTimeLabel(
+        item,
+        snoozeWakeLabelText !== undefined,
+        input.sortByActivity,
+        resolve,
+      ),
       snoozePresetMinute,
       showTrailingDivider: false,
       hasQueuedMessages:
@@ -724,6 +731,7 @@ export function buildThreadListV2Items(input: {
   readonly settlementEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly snoozeEnvironmentIds?: ReadonlySet<EnvironmentId>;
   readonly settledLimit?: number;
+  readonly sortByActivity?: boolean;
   readonly now: string;
   readonly workingShelfEnabled?: boolean;
   readonly workingShelfExpanded?: boolean;
@@ -861,14 +869,20 @@ export function buildThreadListV2Items(input: {
     };
   }
 
-  const orderedActive = workingShelfEnabled
-    ? sortInboxThreadsByReturn(active, input.inboxReturnAt)
-    : applyPendingThreadOrder(sortThreadsForListV2(active), "active", pending);
-  const orderedWorking = sortWorkingThreadsBySend(working);
-  const orderedSnoozed = [...snoozed].sort(
-    (left, right) =>
-      parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
-  );
+  const orderedActive = input.sortByActivity
+    ? sortByLastActivity(active)
+    : workingShelfEnabled
+      ? sortInboxThreadsByReturn(active, input.inboxReturnAt)
+      : applyPendingThreadOrder(sortActiveThreadsByOrderKey(active), "active", pending);
+  const orderedWorking = input.sortByActivity
+    ? sortByLastActivity(working)
+    : sortWorkingThreadsBySend(working);
+  const orderedSnoozed = input.sortByActivity
+    ? sortByLastActivity(snoozed)
+    : snoozed.sort(
+        (left, right) =>
+          parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
+      );
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const visibleWorking =
     input.workingShelfExpanded === true
@@ -882,7 +896,9 @@ export function buildThreadListV2Items(input: {
       : orderedSnoozed.filter(
           (thread) => `${thread.environmentId}:${thread.id}` === selectedThreadKey,
         );
-  const orderedSettled = sortSettledThreadsReusingLast(settled);
+  const orderedSettled = input.sortByActivity
+    ? sortByLastActivity(settled)
+    : sortSettledThreadsReusingLast(settled);
   const listedSettled =
     input.isListedSettled === undefined
       ? orderedSettled
@@ -908,11 +924,10 @@ export function buildThreadListV2Items(input: {
         );
 
   const items: ThreadListV2Item[] = [];
-  for (const thread of applyPendingThreadOrder(
-    sortPinnedThreadsByOrderKey(pinned),
-    "pinned",
-    pending,
-  )) {
+  const orderedPinned = input.sortByActivity
+    ? sortByLastActivity(pinned)
+    : applyPendingThreadOrder(sortPinnedThreadsByOrderKey(pinned), "pinned", pending);
+  for (const thread of orderedPinned) {
     items.push({
       thread,
       variant: "card",
