@@ -165,6 +165,35 @@ jobs:
         working-directory: apps/mobile
         run: pnpm exec expo prebuild --clean --platform android --no-install
 
+      - name: Configure Maven Central mirror
+        if: ${{ !cancelled() }}
+        run: |
+          cat > "$RUNNER_TEMP/maven-central-mirror.init.gradle" <<'GRADLE'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+          import org.gradle.api.tasks.testing.Test
+
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def redirectCentral = { repositories ->
+              repositories.withType(MavenArtifactRepository).all { repository ->
+                  if (repository.url?.host in ['repo.maven.apache.org', 'repo1.maven.org'] &&
+                      repository.url.path in ['/maven2', '/maven2/']) {
+                      repository.url = mirror
+                  }
+              }
+          }
+          gradle.beforeSettings { settings ->
+              redirectCentral(settings.pluginManagement.repositories)
+              redirectCentral(settings.dependencyResolutionManagement.repositories)
+          }
+          gradle.beforeProject { project ->
+              redirectCentral(project.buildscript.repositories)
+              redirectCentral(project.repositories)
+              project.tasks.withType(Test).configureEach {
+                  systemProperty 'robolectric.dependency.repo.url', mirror
+              }
+          }
+          GRADLE
+
       # The native unit tests only cover these two modules, so a push that leaves
       # them untouched skips the tests; manual runs and new branches always run them.
       - name: Detect native module changes
@@ -204,7 +233,7 @@ jobs:
           fi
           # A failed test still fails the step, after the APK is copied for device testing.
           status=0
-          ./gradlew $tasks -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 --max-workers=4 --build-cache --profile -x lintVitalRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log" || status=$?
+          ./gradlew $tasks --init-script "$RUNNER_TEMP/maven-central-mirror.init.gradle" -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 --max-workers=4 --build-cache --profile -x lintVitalRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log" || status=$?
           ccache --show-stats -v
           mkdir -p ../build-output
           cp app/build/outputs/apk/release/app-release.apk ../build-output/t3code-ssh.apk
