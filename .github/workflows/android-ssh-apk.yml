@@ -69,6 +69,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           sparse-checkout: |
             /*
             !/.repos/
@@ -156,12 +157,24 @@ jobs:
           key: android-ssh-apk
           max-size: 2G
 
-      - name: Set fork release version
-        if: startsWith(github.ref_name, 'release/v')
-        run: echo "T3CODE_MOBILE_VERSION=${GITHUB_REF_NAME#release/v}" >> "$GITHUB_ENV"
+      - name: Set APK version
+        id: version
+        if: ${{ !cancelled() }}
+        run: |
+          if [[ "$GITHUB_REF_NAME" == release/v* ]]; then
+            fork_tag="${GITHUB_REF_NAME#release/}"
+          else
+            fork_tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*-fork.[0-9]*')"
+          fi
+          [[ "$fork_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-fork\.[0-9]+$ ]]
+          version="${fork_tag#v}"
+          if [[ "$GITHUB_REF_NAME" != release/v* ]]; then
+            version="$version-build.$GITHUB_RUN_NUMBER"
+          fi
+          echo "T3CODE_MOBILE_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Generate Android project
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.version.outcome == 'success' }}
         working-directory: apps/mobile
         run: pnpm exec expo prebuild --clean --platform android --no-install
 
@@ -215,7 +228,7 @@ jobs:
       # Gradle installs the NDK fresh on every runner, so ccache must hash the
       # compiler's content; its default mtime check missed nearly every object.
       - name: Build release APK
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.version.outcome == 'success' }}
         working-directory: apps/mobile
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
@@ -298,11 +311,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-ssh-v0.1.${{ github.run_number }}" \
+          gh release create "android-ssh-v$T3CODE_MOBILE_VERSION" \
             apps/mobile/build-output/t3code-ssh.apk \
             --prerelease \
             --target "${{ github.sha }}" \
-            --title "Android SSH v0.1.${{ github.run_number }}" \
+            --title "Android SSH v$T3CODE_MOBILE_VERSION" \
             --notes "Commit ${{ github.sha }}"
 
       # Decodes R8-obfuscated crash traces from this build.
