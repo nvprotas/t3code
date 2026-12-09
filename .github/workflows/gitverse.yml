@@ -28,7 +28,7 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
         id: install
         with:
-          install-args: --frozen-lockfile --filter=t3... --filter=@t3tools/monorepo --filter=@t3tools/oxlint-plugin-t3code
+          install-args: --frozen-lockfile --filter=t3... --filter=@t3tools/scripts... --filter=@t3tools/monorepo --filter=@t3tools/oxlint-plugin-t3code
       - name: Typecheck GitVerse
         run: vp run --filter @t3tools/source-control-gitverse typecheck
       - name: Typecheck server integration
