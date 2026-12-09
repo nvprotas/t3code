@@ -31,6 +31,8 @@ jobs:
           install-args: --frozen-lockfile --filter=t3... --filter=@t3tools/monorepo --filter=@t3tools/oxlint-plugin-t3code
       - name: Typecheck GitVerse
         run: vp run --filter @t3tools/source-control-gitverse typecheck
+      - name: Typecheck server integration
+        run: vp run --filter t3 typecheck
       - name: Test GitVerse
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: vp run --filter @t3tools/source-control-gitverse test

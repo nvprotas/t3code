@@ -102,7 +102,7 @@ const make = Effect.gen(function* () {
         );
       }
       const link = /<([^>]+)>;\s*rel="next"/iu.exec(response.headers.link ?? "")?.[1];
-      const next = link && URL.parse(link, url);
+      const next = link && URL.parse(link, url.href);
       const pageNumber = next && Number(next.searchParams.get("page"));
       return {
         text: yield* response.text,
