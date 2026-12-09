@@ -15,15 +15,15 @@ export function OfficeDebugCard(props: {
   return (
     <View className="gap-3 rounded-2xl border border-border bg-card p-4">
       <Text className="font-t3-bold text-foreground">
-        {props.crashed ? gt("The 3D office stopped last time") : gt("3D office log")}
+        {props.crashed ? gt`The 3D office stopped last time` : gt`3D office log`}
       </Text>
       <Text selectable className="font-mono text-xs text-foreground-muted">
-        {props.log || gt("Empty")}
+        {props.log || gt`Empty`}
       </Text>
       <View className="flex-row gap-2">
-        <Button label={gt("Start 3D")} onPress={props.onStart} tone="primary" />
+        <Button label={gt`Start 3D`} onPress={props.onStart} tone="primary" />
         <Button
-          label={gt("Copy log")}
+          label={gt`Copy log`}
           onPress={() => copyTextWithHaptic(props.log, { target: "debug log" })}
         />
       </View>

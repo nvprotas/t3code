@@ -48,13 +48,17 @@ export function sourceSelector(input: {
   readonly source?: SourceControlRefSelector;
 }): SourceControlRefSelector {
   if (input.source) {
-    const owner = input.source.owner ?? (input.source.repository?.includes("/") ? input.source.repository.split("/")[0] : undefined);
+    const owner =
+      input.source.owner ??
+      (input.source.repository?.includes("/") ? input.source.repository.split("/")[0] : undefined);
     return { ...input.source, ...(owner ? { owner } : {}) };
   }
   const parts = input.headSelector.trim().split(":");
   return parts.length === 3
     ? { owner: parts[0]!, repository: `${parts[0]}/${parts[1]}`, refName: parts[2]! }
-    : parts.length === 2 ? { owner: parts[0]!, refName: parts[1]! } : { refName: input.headSelector.trim() };
+    : parts.length === 2
+      ? { owner: parts[0]!, refName: parts[1]! }
+      : { refName: input.headSelector.trim() };
 }
 
 export function cloneUrls(repository: typeof Repository.Type) {
@@ -90,7 +94,8 @@ export function toChangeRequest(raw: typeof Pull.Type): ChangeRequest {
     mergedAt: raw.merged_at ?? null,
     updatedAt: raw.updated_at ?? Option.none(),
     isCrossRepository:
-      raw.head.repo !== null && raw.base.repo !== null &&
+      raw.head.repo !== null &&
+      raw.base.repo !== null &&
       raw.head.repo.full_name !== raw.base.repo.full_name,
     headRepositoryNameWithOwner: raw.head.repo?.full_name ?? null,
     headRepositoryOwnerLogin: raw.head.repo?.owner.login ?? null,

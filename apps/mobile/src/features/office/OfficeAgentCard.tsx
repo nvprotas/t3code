@@ -47,17 +47,17 @@ export function OfficeAgentCard(props: {
   const { thread } = props;
   const status =
     props.status === "working"
-      ? gt("Working", { $context: "agent status" })
+      ? gt({ context: "agent status" })`Working`
       : props.status === "waiting"
-        ? gt("Waiting for you")
+        ? gt`Waiting for you`
         : props.status === "disconnected"
-          ? gt("Disconnected")
-          : gt("Idle");
+          ? gt`Disconnected`
+          : gt`Idle`;
   const details = [
     props.name,
     status,
     thread.runtime?.providerName,
-    gt("{time} ago", { time: relativeTime(thread.updatedAt) }),
+    gt`${{ time: relativeTime(thread.updatedAt) }} ago`,
     props.environment,
   ].filter(Boolean);
   return (
@@ -80,14 +80,14 @@ export function OfficeAgentCard(props: {
           className="min-h-11 flex-1 py-2"
           value={draft}
           onChangeText={setDraft}
-          placeholder={gt("Message {name}", { name: props.name })}
+          placeholder={gt`Message ${{ name: props.name }}`}
           returnKeyType="send"
           submitBehavior="submit"
           onSubmitEditing={() => void send()}
           editable={!sending}
         />
         <Button
-          label={gt("Send", { $context: "verb, sends the message" })}
+          label={gt({ context: "verb, sends the message" })`Send`}
           onPress={() => void send()}
           tone="primary"
           size="compact"
@@ -95,12 +95,12 @@ export function OfficeAgentCard(props: {
       </View>
       {failed ? (
         <Text textRole="caption" className="text-danger-foreground">
-          {gt("The message was not sent. Try again.")}
+          {gt`The message was not sent. Try again.`}
         </Text>
       ) : null}
       <View className="flex-row gap-2">
-        <Button label={gt("Open thread")} onPress={props.onOpen} size="compact" />
-        <Button label={gt("Close")} onPress={props.onClose} size="compact" />
+        <Button label={gt`Open thread`} onPress={props.onOpen} size="compact" />
+        <Button label={gt`Close`} onPress={props.onClose} size="compact" />
       </View>
     </View>
   );

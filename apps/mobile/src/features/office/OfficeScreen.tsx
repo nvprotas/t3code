@@ -126,7 +126,7 @@ export function OfficeScreen() {
     selectDetail({ name: "Thread", params: target });
 
   return (
-    <SettingsScreen title={gt("Office")} workspaceRoot>
+    <SettingsScreen title={gt`Office`} workspaceRoot>
       {headerOnly ? null : (
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
@@ -164,12 +164,12 @@ export function OfficeScreen() {
                 <View className="absolute left-3 right-3 top-3 flex-row flex-wrap justify-end gap-2">
                   {waiting.length > 0 ? (
                     <CameraButton
-                      label={gt("Waiting ({count})", { count: waiting.length })}
+                      label={gt`Waiting (${{ count: waiting.length }})`}
                       onPress={showNextWaiting}
                     />
                   ) : null}
-                  <CameraButton label={gt("Overview")} onPress={() => moveCamera("overview")} />
-                  <CameraButton label={gt("+ Thread")} onPress={startNewTask} />
+                  <CameraButton label={gt`Overview`} onPress={() => moveCamera("overview")} />
+                  <CameraButton label={gt`+ Thread`} onPress={startNewTask} />
                 </View>
               ) : null}
               {selected && selectedGroup ? (

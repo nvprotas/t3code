@@ -167,7 +167,7 @@ export function SshConnectionForm({
         setAttemptedTarget(target);
         if (currentSshTargets().some((saved) => sshTargetKey(saved) === sshTargetKey(target))) {
           throw new Error(
-            gt("This SSH destination is already saved. Reconnect it from Environments."),
+            gt`This SSH destination is already saved. Reconnect it from Environments.`,
           );
         }
         const previous = owned.targets.has(sshTargetKey(target))
@@ -215,7 +215,7 @@ export function SshConnectionForm({
   };
 
   return (
-    <SettingsScreen title={gt("Connect over SSH")}>
+    <SettingsScreen title={gt`Connect over SSH`}>
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
@@ -232,7 +232,7 @@ export function SshConnectionForm({
               <T>Connect to a running T3 Code server using an SSH key.</T>
             </AppText>
             <ConnectionFormField
-              label={gt("Host")}
+              label={gt`Host`}
               placeholder="user@server.example:22"
               value={host}
               onChangeText={setHost}
@@ -244,7 +244,7 @@ export function SshConnectionForm({
               <T>A username or port in Host overrides the fields below.</T>
             </AppText>
             <ConnectionFormField
-              label={gt("Username")}
+              label={gt`Username`}
               placeholder="user"
               value={username}
               onChangeText={setUsername}
@@ -253,15 +253,15 @@ export function SshConnectionForm({
               editable={!busy}
             />
             <ConnectionFormField
-              label={gt("Port")}
+              label={gt`Port`}
               value={port}
               onChangeText={setPort}
               keyboardType="number-pad"
               editable={!busy}
             />
             <ConnectionFormField
-              label={gt("Label (optional)")}
-              placeholder={gt("My server")}
+              label={gt`Label (optional)`}
+              placeholder={gt`My server`}
               value={label}
               onChangeText={setLabel}
               editable={!busy}
@@ -276,7 +276,7 @@ export function SshConnectionForm({
               onError={setError}
             />
             <Button
-              label={useBastion ? gt("Remove bastion") : gt("Use bastion")}
+              label={useBastion ? gt`Remove bastion` : gt`Use bastion`}
               disabled={busy}
               onPress={() => setUseBastion(!useBastion)}
             />
@@ -286,7 +286,7 @@ export function SshConnectionForm({
                   <T>Bastion</T>
                 </AppText>
                 <ConnectionFormField
-                  label={gt("Bastion host")}
+                  label={gt`Bastion host`}
                   placeholder="user@bastion.example:22"
                   value={bastionHost}
                   onChangeText={setBastionHost}
@@ -295,7 +295,7 @@ export function SshConnectionForm({
                   editable={!busy}
                 />
                 <ConnectionFormField
-                  label={gt("Bastion username")}
+                  label={gt`Bastion username`}
                   value={bastionUsername}
                   onChangeText={setBastionUsername}
                   autoCapitalize="none"
@@ -303,7 +303,7 @@ export function SshConnectionForm({
                   editable={!busy}
                 />
                 <ConnectionFormField
-                  label={gt("Bastion port")}
+                  label={gt`Bastion port`}
                   value={bastionPort}
                   onChangeText={setBastionPort}
                   keyboardType="number-pad"
@@ -326,7 +326,7 @@ export function SshConnectionForm({
                 />
                 {bastionKey === null && key !== null ? (
                   <Button
-                    label={gt("Use target key for bastion")}
+                    label={gt`Use target key for bastion`}
                     disabled={busy}
                     onPress={() => void chooseKey("bastion", async () => key)}
                   />
@@ -338,7 +338,7 @@ export function SshConnectionForm({
             </AppText>
             {error ? (
               <Button
-                label={diagnosticsCopied ? gt("Copied diagnostics") : gt("Copy diagnostics")}
+                label={diagnosticsCopied ? gt`Copied diagnostics` : gt`Copy diagnostics`}
                 fullWidth
                 onPress={() => {
                   const diagnostics =
@@ -347,12 +347,12 @@ export function SshConnectionForm({
                     diagnostics || "SSH configuration failed before connecting.",
                   )
                     .then(() => setDiagnosticsCopied(true))
-                    .catch(() => setError(gt("Could not copy diagnostics. Try again.")));
+                    .catch(() => setError(gt`Could not copy diagnostics. Try again.`));
                 }}
               />
             ) : null}
             <Button
-              label={gt("Connect")}
+              label={gt`Connect`}
               tone="primary"
               loading={busy}
               disabled={key === null || (useBastion && bastionKey === null)}

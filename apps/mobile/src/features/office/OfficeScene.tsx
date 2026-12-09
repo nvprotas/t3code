@@ -194,7 +194,7 @@ export function OfficeScene(props: {
         <GestureDetector gesture={gesture}>
           <Pressable
             accessibilityRole="image"
-            accessibilityLabel={gt("Office with {count} agents", { count: props.agents.length })}
+            accessibilityLabel={gt`Office with ${{ count: props.agents.length }} agents`}
             onPress={(event) => {
               const x = (event.nativeEvent.locationX - view.tx) / view.k;
               const y = (event.nativeEvent.locationY - view.ty) / view.k;

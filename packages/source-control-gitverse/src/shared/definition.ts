@@ -19,15 +19,14 @@ import {
 } from "@t3tools/source-control-core/shared/definition";
 
 const HOST = "gitverse.ru";
-const isPublicUrl = (url: URL) => url.origin === `https://${HOST}` && !url.username && !url.password;
+const isPublicUrl = (url: URL) =>
+  url.origin === `https://${HOST}` && !url.username && !url.password;
 const CHANGE_REQUEST_PATH = /^\/([^/]+\/[^/]+)\/pulls?\/(\d+)(?:\/|$)/u;
 const COMMIT_PATH = /^\/([^/]+\/[^/]+)\/commit\/([0-9a-f]+)\/?$/iu;
 const REPOSITORY_PAGE_PATH = /^\/([^/]+\/[^/]+)\/content\/[^/]/u;
 
 function parseChangeRequestUrl(url: URL) {
-  return isPublicUrl(url)
-    ? parseChangeRequestPath(url, CHANGE_REQUEST_PATH)
-    : null;
+  return isPublicUrl(url) ? parseChangeRequestPath(url, CHANGE_REQUEST_PATH) : null;
 }
 
 const KIND = SourceControlProviderKind.make("gitverse");
@@ -67,14 +66,13 @@ export const definition = defineSourceControl({
       : `https://${host}/${repository}/pulls/${number}`,
   parseChangeRequestUrl,
   parseIssueUrl: (url) =>
-    isPublicUrl(url) ? parseIssuePath(url, /^\/([^/]+\/[^/]+)\/(?:issues|tasktracker)\/(\d+)(?:\/|$)/u) : null,
-  commitUrl: (input) => buildCommitUrl(input, "commit"),
-  parseCommitUrl: (url) =>
-    isPublicUrl(url) ? parseCommitPath(url, COMMIT_PATH) : null,
-  repositoryUrlFromPage: (url) =>
     isPublicUrl(url)
-      ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH)
+      ? parseIssuePath(url, /^\/([^/]+\/[^/]+)\/(?:issues|tasktracker)\/(\d+)(?:\/|$)/u)
       : null,
+  commitUrl: (input) => buildCommitUrl(input, "commit"),
+  parseCommitUrl: (url) => (isPublicUrl(url) ? parseCommitPath(url, COMMIT_PATH) : null),
+  repositoryUrlFromPage: (url) =>
+    isPublicUrl(url) ? repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH) : null,
   changeRequestUrlFromReferenceAutolink: () => null,
   changeRequestActions: new Set(["close", "reopen", "update-branch", "delete-branch"] as const),
   checkoutCommand: () => null,
@@ -87,9 +85,7 @@ export const definition = defineSourceControl({
   },
   checkoutChangeRequestHost: () => null,
   recognizeRemote: ({ host }) =>
-    host === HOST
-      ? { kind: KIND, name: "GitVerse", baseUrl: `https://${HOST}` }
-      : null,
+    host === HOST ? { kind: KIND, name: "GitVerse", baseUrl: `https://${HOST}` } : null,
   isChangeRequestInRepository: (identity, link) =>
     isChangeRequestInProjectRepository(projectChangeRequestHost(identity, KIND), identity, link),
   canReadChangeRequestOnHost: (identity, link) =>

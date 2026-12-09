@@ -27,7 +27,7 @@ function SshPromptSheet({ prompt }: { readonly prompt: SshPrompt }) {
 
   return (
     <Sheet
-      title={prompt.kind === "host-key" ? gt("Verify SSH host key") : gt("Unlock SSH key")}
+      title={prompt.kind === "host-key" ? gt`Verify SSH host key` : gt`Unlock SSH key`}
       onClose={() => answer(false)}
     >
       <ScreenScrollView
@@ -40,31 +40,25 @@ function SshPromptSheet({ prompt }: { readonly prompt: SshPrompt }) {
           {prompt.kind === "host-key" ? (
             <>
               <AppText>
-                {gt("Verify the SSH host key for {destination}", {
-                  destination: prompt.destination,
-                })}
+                {gt`Verify the SSH host key for ${{ destination: prompt.destination }}`}
               </AppText>
               <AppText selectable className="font-mono">
                 {prompt.fingerprint}
               </AppText>
               <AppText>
-                {gt("Compare it with {command} on the server.", {
-                  command: "`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`",
-                })}
+                {gt`Compare it with ${{ command: "`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`" }} on the server.`}
               </AppText>
             </>
           ) : (
             <>
-              <AppText>
-                {gt("Unlock the SSH key for {destination}", { destination: prompt.destination })}
-              </AppText>
+              <AppText>{gt`Unlock the SSH key for ${{ destination: prompt.destination }}`}</AppText>
               {prompt.retry ? (
                 <AppText accessibilityLiveRegion="polite" className="text-danger-foreground">
                   <T>Wrong passphrase</T>
                 </AppText>
               ) : null}
               <ConnectionFormField
-                label={gt("Passphrase")}
+                label={gt`Passphrase`}
                 secureTextEntry
                 autoFocus
                 autoCapitalize="none"
@@ -77,12 +71,12 @@ function SshPromptSheet({ prompt }: { readonly prompt: SshPrompt }) {
             </>
           )}
           <Button
-            label={prompt.kind === "host-key" ? gt("Trust") : gt("Unlock")}
+            label={prompt.kind === "host-key" ? gt`Trust` : gt`Unlock`}
             tone="primary"
             fullWidth
             onPress={() => answer(true)}
           />
-          <Button label={gt("Cancel")} fullWidth onPress={() => answer(false)} />
+          <Button label={gt`Cancel`} fullWidth onPress={() => answer(false)} />
         </View>
       </ScreenScrollView>
     </Sheet>

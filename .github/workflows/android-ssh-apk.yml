@@ -116,7 +116,7 @@ jobs:
         working-directory: apps/mobile
         run: |
           set -o pipefail
-          vp test run --config vite.config.ts src/connection/ssh src/features/connection src/features/agent-awareness/localThreadNotifications.test.ts 2>&1 | tee "$RUNNER_TEMP/mobile-ssh-tests.log"
+          vp test run --config vite.config.ts src/connection/ssh src/features/connection src/features/agent-awareness/localThreadNotifications.test.ts src/features/threads/threadListV2.test.ts src/features/layout/workspace/navigation-tab-order.test.ts src/features/layout/workspace/workspace-tabs-state.test.ts 2>&1 | tee "$RUNNER_TEMP/mobile-ssh-tests.log"
 
       - name: Upload mobile test diagnostics
         if: ${{ !cancelled() }}

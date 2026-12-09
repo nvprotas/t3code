@@ -49,7 +49,7 @@ export function OfficeScene(props: {
       {width === 0 ? null : (
         <NativeOffice
           accessibilityRole="image"
-          accessibilityLabel={gt("Office with {count} agents", { count: props.agents.length })}
+          accessibilityLabel={gt`Office with ${{ count: props.agents.length }} agents`}
           style={{ width, height }}
           agentsJson={JSON.stringify(props.agents)}
           selectedId={props.selectedId ?? ""}

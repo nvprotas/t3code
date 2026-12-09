@@ -74,9 +74,9 @@ export function ConnectionDiagnosisDetails(props: {
             )}
           >
             {hop.result === "failed"
-              ? gt("{mark}  {hop} · Failed", { mark: HOP_MARK[hop.result], hop: hop.label })
+              ? gt`${{ mark: HOP_MARK[hop.result] }}  ${{ hop: hop.label }} · Failed`
               : hop.result === "unchecked"
-                ? gt("{mark}  {hop} · Not checked", { mark: HOP_MARK[hop.result], hop: hop.label })
+                ? gt`${{ mark: HOP_MARK[hop.result] }}  ${{ hop: hop.label }} · Not checked`
                 : `${HOP_MARK[hop.result]}  ${hop.label}`}
           </Text>
         ))}
@@ -95,7 +95,7 @@ export function ConnectionDiagnosisDetails(props: {
         {diagnosis.facts.map(([label, value]) => `${label}: ${value}`).join("\n")}
       </Text>
       <Button
-        label={gt("Copy diagnostics")}
+        label={gt`Copy diagnostics`}
         icon="doc.on.doc"
         onPress={() => {
           const entry = catalog.entries.get(props.environmentId);
@@ -120,7 +120,7 @@ export function ConnectionDiagnosisDetails(props: {
       />
       {moreInfoUrl ? (
         <Button
-          label={gt("More info")}
+          label={gt`More info`}
           icon="safari"
           tone="secondary"
           onPress={() => void tryOpenExternalUrl(moreInfoUrl)}

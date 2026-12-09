@@ -39,26 +39,23 @@ export function OfficeRoom(props: {
       >
         {group.rows.length === 0 ? (
           <Text textRole="caption" className="p-3 text-center text-foreground-muted">
-            {gt("No threads")}
+            {gt`No threads`}
           </Text>
         ) : (
           group.rows.map((row) => {
             const label =
               row.status === "working"
-                ? gt("Working", { $context: "agent status" })
+                ? gt({ context: "agent status" })`Working`
                 : row.status === "waiting"
-                  ? gt("Waiting for you")
+                  ? gt`Waiting for you`
                   : row.status === "disconnected"
-                    ? gt("Disconnected")
-                    : gt("Idle");
+                    ? gt`Disconnected`
+                    : gt`Idle`;
             return (
               <Pressable
                 key={row.thread.id}
                 accessibilityRole="button"
-                accessibilityLabel={gt("{title}, {status}", {
-                  title: row.thread.title,
-                  status: label,
-                })}
+                accessibilityLabel={gt`${{ title: row.thread.title }}, ${{ status: label }}`}
                 onPress={() => props.onOpenThread(row)}
                 className="flex-row items-center gap-3 px-3 py-2.5"
               >

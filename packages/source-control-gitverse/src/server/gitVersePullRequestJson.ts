@@ -82,9 +82,10 @@ export const File = Schema.Struct({
   patch: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
-export const actor = (user: typeof User.Type | null | undefined) => user?.login
-  ? { login: user.login, name: user.full_name || null, avatarUrl: user.avatar_url || null }
-  : null;
+export const actor = (user: typeof User.Type | null | undefined) =>
+  user?.login
+    ? { login: user.login, name: user.full_name || null, avatarUrl: user.avatar_url || null }
+    : null;
 
 export function changeRequest(pr: typeof PullRequest.Type): ProviderChangeRequest {
   return {
@@ -104,7 +105,7 @@ export function changeRequest(pr: typeof PullRequest.Type): ProviderChangeReques
     updatedAt: toIsoUtc(pr.updated_at),
     closedAt: pr.closed_at === null ? null : toIsoUtc(pr.closed_at),
     mergedAt: pr.merged_at === null ? null : toIsoUtc(pr.merged_at),
-    reviewRequestLogins: (pr.requested_reviewers ?? []).map(user => user.login),
+    reviewRequestLogins: (pr.requested_reviewers ?? []).map((user) => user.login),
     // GitVerse's public API does not support labels on pull requests.
     labels: [],
   };
@@ -113,35 +114,55 @@ export function changeRequest(pr: typeof PullRequest.Type): ProviderChangeReques
 export function comment(row: typeof Comment.Type): PullRequestComment {
   const createdAt = toIsoUtc(row.created_at);
   return {
-    id: String(row.id), kind: "issue-comment", author: actor(row.user), body: row.body,
+    id: String(row.id),
+    kind: "issue-comment",
+    author: actor(row.user),
+    body: row.body,
     createdAt,
-    ...(row.updated_at && toIsoUtc(row.updated_at) !== createdAt ? { editedAt: toIsoUtc(row.updated_at) } : {}),
-    url: row.html_url || null, path: null, reviewState: null,
+    ...(row.updated_at && toIsoUtc(row.updated_at) !== createdAt
+      ? { editedAt: toIsoUtc(row.updated_at) }
+      : {}),
+    url: row.html_url || null,
+    path: null,
+    reviewState: null,
   };
 }
 
-export function review(row: typeof Review.Type & { readonly submitted_at: string }): PullRequestComment {
+export function review(
+  row: typeof Review.Type & { readonly submitted_at: string },
+): PullRequestComment {
   return {
-    id: `review:${row.id}`, kind: "review", author: actor(row.user), body: row.body,
-    createdAt: toIsoUtc(row.submitted_at), url: row.html_url || null, path: null,
+    id: `review:${row.id}`,
+    kind: "review",
+    author: actor(row.user),
+    body: row.body,
+    createdAt: toIsoUtc(row.submitted_at),
+    url: row.html_url || null,
+    path: null,
     reviewState: row.dismissed ? "DISMISSED" : row.state,
   };
 }
 
 export function commit(row: typeof Commit.Type): PullRequestCommit {
   const author = actor(row.author);
-  return { oid: row.sha, messageHeadline: row.commit.message.split("\n")[0] ?? "",
-    committedDate: toIsoUtc(row.commit.committer.date), authors: author ? [author] : [] };
+  return {
+    oid: row.sha,
+    messageHeadline: row.commit.message.split("\n")[0] ?? "",
+    committedDate: toIsoUtc(row.commit.committer.date),
+    authors: author ? [author] : [],
+  };
 }
 
 export function patch(file: typeof File.Type): string {
   const old = file.previous_filename || file.filename;
-  const quote = (value: string) => /[\s"\\]/u.test(value) ? JSON.stringify(value) : value;
+  const quote = (value: string) => (/[\s"\\]/u.test(value) ? JSON.stringify(value) : value);
   return [
     `diff --git ${quote(`a/${old}`)} ${quote(`b/${file.filename}`)}`,
     ...(file.status === "added" ? ["new file mode 100644"] : []),
     ...(file.status === "removed" ? ["deleted file mode 100644"] : []),
-    ...(file.status === "renamed" ? [`rename from ${quote(old)}`, `rename to ${quote(file.filename)}`] : []),
+    ...(file.status === "renamed"
+      ? [`rename from ${quote(old)}`, `rename to ${quote(file.filename)}`]
+      : []),
     `--- ${file.status === "added" ? "/dev/null" : quote(`a/${old}`)}`,
     `+++ ${file.status === "removed" ? "/dev/null" : quote(`b/${file.filename}`)}`,
     file.patch ?? "",

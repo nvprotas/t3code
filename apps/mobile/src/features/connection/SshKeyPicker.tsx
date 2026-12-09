@@ -66,19 +66,19 @@ export function SshKeyPicker({
       {key === null ? (
         <>
           <Button
-            label={gt("Generate key")}
+            label={gt`Generate key`}
             disabled={busy}
             fullWidth
             onPress={() => void chooseKey(() => sshNative!.generateKey("t3code-android"))}
           />
           <Button
-            label={gt("Import key file")}
+            label={gt`Import key file`}
             disabled={busy}
             fullWidth
             onPress={() => void chooseKey(importSshKeyFile)}
           />
           <Button
-            label={gt("Paste key")}
+            label={gt`Paste key`}
             disabled={busy}
             fullWidth
             onPress={() => setPasteOpen((open) => !open)}
@@ -86,7 +86,7 @@ export function SshKeyPicker({
           {pasteOpen ? (
             <>
               <ConnectionFormField
-                label={gt("Private key")}
+                label={gt`Private key`}
                 multiline
                 numberOfLines={6}
                 value={privateKey}
@@ -96,7 +96,7 @@ export function SshKeyPicker({
                 editable={!busy}
               />
               <Button
-                label={gt("Import key")}
+                label={gt`Import key`}
                 disabled={busy || !privateKey.trim()}
                 fullWidth
                 onPress={() =>
@@ -104,7 +104,7 @@ export function SshKeyPicker({
                     const text = privateKey;
                     setPrivateKey("");
                     if (new TextEncoder().encode(text).byteLength > MAX_KEY_BYTES) {
-                      throw new Error(gt("Paste a private key no larger than 64 KiB."));
+                      throw new Error(gt`Paste a private key no larger than 64 KiB.`);
                     }
                     return sshNative!.importKey(text);
                   })
@@ -117,7 +117,7 @@ export function SshKeyPicker({
         <View className="gap-3">
           <AppText>
             {key.publicKey?.split(" ")[0] ??
-              (key.encrypted ? gt("Encrypted SSH key") : gt("SSH key imported"))}
+              (key.encrypted ? gt`Encrypted SSH key` : gt`SSH key imported`)}
           </AppText>
           {key.publicKey !== null ? (
             <>
@@ -125,13 +125,13 @@ export function SshKeyPicker({
                 {key.publicKey}
               </AppText>
               <Button
-                label={copied ? gt("Copied") : gt("Copy public key")}
+                label={copied ? gt`Copied` : gt`Copy public key`}
                 fullWidth
                 onPress={() => {
                   void Clipboard.setStringAsync(key.publicKey!)
                     .then(() => setCopied(true))
                     .catch(() =>
-                      setError(gt("Could not copy the public key. Select it to copy manually.")),
+                      setError(gt`Could not copy the public key. Select it to copy manually.`),
                     );
                 }}
               />
