@@ -111,6 +111,40 @@ describe("resolveIssueLinkTarget", () => {
     ]).toEqual(["p2", "p1"]);
   });
 
+  it("uses the connected It's a Plan site and team when issue numbers overlap", () => {
+    const tracker = IssueTrackerKind.make("itsaplan");
+    const accountId = IssueTrackerAccountId.make("second");
+    const connection = {
+      tracker,
+      host: "itsaplan",
+      displayName: "It's a Plan",
+      scopeNoun: "project",
+      credential: { label: "Personal API key", helpUrl: null },
+      connected: true,
+      account: "alice",
+      detail: null,
+      workspace: "https://one.example.test",
+      scopes: [],
+    };
+    const trackers = {
+      trackers: [connection],
+      accounts: [{ ...connection, accountId, workspace: "https://two.example.test/plan" }],
+      bindings: { [ProjectId.make("p1")]: { tracker, scope: "acme.WEB" } },
+      accountBindings: { [ProjectId.make("p2")]: { tracker, accountId, scope: "acme.WEB" } },
+    };
+    const resolve = (url: string) => resolveIssueLinkTarget({ url, projects, trackers });
+    expect(resolve("https://one.example.test/acme/issue/WEB-17")?.ref.projectId).toBe("p1");
+    expect(resolve("https://two.example.test/plan/acme/issue/WEB-17#comment-2")?.ref).toMatchObject(
+      {
+        projectId: "p2",
+        scope: "acme.WEB",
+        key: "acme.WEB-17",
+      },
+    );
+    expect(resolve("https://two.example.test/acme/issue/WEB-17")).toBeNull();
+    expect(resolve("https://other.example.test/plan/acme/issue/WEB-17")).toBeNull();
+  });
+
   it.each([
     "https://github.com.evil.example/acme/web/issues/7",
     "https://github.com/acme/web/pull/7",
@@ -122,6 +156,7 @@ describe("resolveIssueLinkTarget", () => {
 describe("mayContainStandaloneIssueLink", () => {
   it.each([
     ["[issue](https://linear.app/acme/issue/WEB-17)", true],
+    ["[issue](https://plan.example.test/acme/issue/WEB-17)", true],
     ["[issue](https://github.com/acme/web/issues/7)", false],
   ])("classifies %s as %s", (text, expected) => {
     expect(mayContainStandaloneIssueLink(text)).toBe(expected);

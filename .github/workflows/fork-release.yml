@@ -54,7 +54,7 @@ jobs:
           sha256sum *.tar.gz *.dmg *.apk > SHA256SUMS
           gh release create "v$version" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false --title "T3 Code $version" \
-            --notes "Based on upstream T3 Code v0.1.15 with GitVerse support, Office and chat activity sorting. Includes macOS (Apple Silicon) desktop and server, Linux servers (x64 and arm64), and the Android SSH APK."
+            --notes "Based on upstream T3 Code v0.1.15 with GitVerse support, Office and chat activity sorting. Adds the native It's a Plan issue tracker with configurable web and API URLs. Includes macOS (Apple Silicon) desktop and server, Linux servers (x64 and arm64), and the Android SSH APK."
           gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets \
             --jq '.assets[] | [(.digest | sub("^sha256:"; "")), .name] | join("  ")' > "$RUNNER_TEMP/published.sha256"
           test "$(wc -l < "$RUNNER_TEMP/published.sha256")" -eq 6

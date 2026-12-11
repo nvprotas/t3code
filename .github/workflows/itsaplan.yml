@@ -1,0 +1,43 @@
+name: It's a Plan issue tracker
+
+on:
+  push:
+    branches:
+      - feat/itsaplan-issues
+  pull_request:
+    paths:
+      - "packages/issue-tracker-itsaplan/**"
+      - ".github/workflows/itsaplan.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itsaplan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/drop-checkout-credentials
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts... --filter=@t3tools/monorepo --filter=@t3tools/oxlint-plugin-t3code
+      - name: Test the It's a Plan API adapter
+        run: vp run --filter @t3tools/issue-tracker-itsaplan test
+      - name: Test issue links in the client
+        working-directory: packages/client-runtime
+        run: vp test run src/issueLinks.test.ts
+      - name: Test the server issue service
+        working-directory: apps/server
+        run: vp test run src/issue/IssueService.test.ts
+      - name: Typecheck the adapter, server, and clients
+        run: vp run --filter @t3tools/issue-tracker-itsaplan --filter t3 --filter @t3tools/client-runtime --filter @t3tools/web typecheck
