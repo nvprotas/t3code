@@ -96,13 +96,13 @@ it.effect("checks use only the exact head, newest job attempts, and report appro
                       id: url.pathname.includes("/runs/2/") ? 20 : 30,
                       run_id: 2,
                       head_sha: "head",
-                      name: "test",
+                      name: url.searchParams.get("page") === "2" ? "second page" : "test",
                       status: url.pathname.includes("/runs/2/") ? "failure" : "success",
                       started_at: at,
                       workflow_name: "Build",
                     },
                   ],
-                  total_count: 1,
+                  total_count: 31,
                 };
             return Effect.succeed({ text: JSON.stringify(data), nextPage: null });
           },
@@ -115,6 +115,7 @@ it.effect("checks use only the exact head, newest job attempts, and report appro
       "action-required",
     );
     assert.strictEqual(result.checks.find((check) => check.name === "test")?.status, "success");
+    assert.isTrue(result.checks.some((check) => check.name === "second page"));
     assert.isFalse(pages.some((path) => /\/runs\/(1|4|5|6)\/jobs/.test(path)));
   }),
 );

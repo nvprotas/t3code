@@ -11,7 +11,8 @@ permissions:
 jobs:
   dmg:
     if: github.repository == 'nvprotas/t3code'
-    runs-on: macos-26
+    # Re-running failed jobs switches ARM64 pools without rebuilding other assets.
+    runs-on: ${{ github.run_attempt == 1 && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 60
     env:
       NODE_OPTIONS: --max-old-space-size=6144

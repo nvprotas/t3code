@@ -18,7 +18,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { key: darwin-arm64, runner: macos-26, platform: mac, arch: arm64 }
+          - key: darwin-arm64
+            runner: ${{ github.run_attempt == 1 && 'xcode-27' || 'macos-26' }}
+            platform: mac
+            arch: arm64
           - { key: linux-x64, runner: ubuntu-24.04, platform: linux, arch: x64 }
           - { key: linux-arm64, runner: ubuntu-24.04-arm, platform: linux, arch: arm64 }
     env:

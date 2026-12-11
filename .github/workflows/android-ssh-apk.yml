@@ -63,6 +63,14 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
     steps:
+      - name: Require release signing configuration
+        if: startsWith(github.ref_name, 'release/v')
+        run: |
+          set -eu
+          : "${ANDROID_KEYSTORE_B64:?Missing release keystore}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing keystore password}"
+          : "${ANDROID_KEY_ALIAS:?Missing signing alias}"
+
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
 
@@ -276,6 +284,7 @@ jobs:
       # Without these secrets the APK keeps Expo's per-build debug signature,
       # which cannot update an earlier install in place.
       - name: Sign APK with the release key
+        id: sign
         if: ${{ !cancelled() && env.ANDROID_KEYSTORE_B64 != '' }}
         run: |
           set -euo pipefail
@@ -294,7 +303,7 @@ jobs:
           "$build_tools/apksigner" verify --print-certs "$apk" | grep -E 'DN|SHA-256'
 
       - name: Upload APK
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (!startsWith(github.ref_name, 'release/v') || steps.sign.outcome == 'success') }}
         uses: actions/upload-artifact@v7
         with:
           name: t3code-android-ssh

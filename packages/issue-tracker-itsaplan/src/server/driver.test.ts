@@ -205,8 +205,8 @@ describe("It's a Plan issue tracker", () => {
           scope: "acme.PLAN",
           key: "acme.PLAN-19",
         });
-        expect(tracker.matchesIssueKey?.("other.PLAN", detail.key)).toBe(false);
-        expect(tracker.matchesIssueKey?.("acme.PLAN", "PLAN-19")).toBe(true);
+        expect(tracker.canonicalIssueKey?.("other.PLAN", detail.key)).toBeUndefined();
+        expect(tracker.canonicalIssueKey?.("acme.PLAN", "PLAN-19")).toBe(detail.key);
         const created = yield* tracker.create({
           ...target,
           title: "New",
@@ -243,6 +243,24 @@ describe("It's a Plan issue tracker", () => {
           ["POST", "/backend/issues/819/comments", { body: "Verified" }],
         ]);
       }),
+  );
+
+  it.effect("recovers board hits past the search cap and flags partial results", () =>
+    Effect.gen(function* () {
+      const fake = fakeTracker({
+        "GET /backend/projects/acme.PLAN/issues/search": Array.from({ length: 500 }, (_, i) => ({
+          ...issue,
+          id: i + 1,
+          identifier: `PLAN-${i + 1000}`,
+          archived: false,
+        })),
+      });
+      const tracker = yield* fake.tracker;
+      const page = yield* tracker.listIssues({ ...firstPage, query: "imports" });
+      expect(page.items[0]?.key).toBe("acme.PLAN-19");
+      expect(page.warning).toContain("500");
+      expect(page.nextCursor).not.toBeNull();
+    }),
   );
 
   it.effect("refuses a moved issue and an insecure API URL before any write", () =>

@@ -84,7 +84,10 @@ class DetailRead implements Equal.Equal {
 }
 
 /** One issue as one tracker account sees it; the host's credential is the server's own. */
-function detailCacheKey(project: ProjectTrackerBinding, key: string): string {
+function detailCacheKey(project: SupportedProject, rawKey: string): string {
+  const key = isStandaloneIssueTracker(project.api)
+    ? (project.api.canonicalIssueKey?.(project.scope, rawKey) ?? rawKey)
+    : rawKey;
   return [project.tracker, project.host, project.accountId ?? "", project.scope, key]
     .map((part) => part.toLowerCase())
     .join(" ");
@@ -249,7 +252,7 @@ const make = Effect.gen(function* () {
     timeToLive: (exit) => (Exit.isSuccess(exit) ? DETAIL_CACHE_TTL : Duration.zero),
   });
   /** After a write, the next read must see it. */
-  const invalidateDetail = (project: ProjectTrackerBinding, key: string) =>
+  const invalidateDetail = (project: SupportedProject, key: string) =>
     Cache.invalidate(details, new DetailRead(detailCacheKey(project, key), Effect.never));
 
   const resolveStandaloneBindings = Effect.fn("IssueService.resolveStandaloneBindings")(function* (
@@ -578,6 +581,13 @@ const make = Effect.gen(function* () {
             return;
           }
           usable.add(project.host);
+          if (page.success.warning) {
+            errors.push({
+              projectId: project.project.id,
+              projectTitle: `${project.project.title} (${project.scope})`,
+              message: page.success.warning,
+            });
+          }
           for (const item of page.success.items) {
             entries.push({
               ...item,
@@ -876,8 +886,14 @@ const make = Effect.gen(function* () {
         : supported.filter(
             (candidate) =>
               isStandaloneIssueTracker(candidate.api) &&
-              candidate.api.matchesIssueKey?.(candidate.scope, key) === true,
+              candidate.api.canonicalIssueKey?.(candidate.scope, key) !== undefined,
           );
+    if (named === undefined && matching.length > 1) {
+      return yield* new IssueOperationError({
+        operation: "scope",
+        detail: `Ambiguous issue key ${key}. Use the issue URL or a full key in one of these scopes: ${matching.map((candidate) => candidate.scope).join(", ")}.`,
+      });
+    }
     const own =
       named === undefined
         ? (supported.find((candidate) => prefix?.startsWith(`${candidate.scope.toLowerCase()}-`)) ??

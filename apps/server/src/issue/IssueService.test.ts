@@ -201,6 +201,44 @@ function makeService(input: {
 }
 
 describe("IssueService", () => {
+  it.effect("rejects ambiguous display keys and invalidates both aliases on write", () =>
+    Effect.gen(function* () {
+      let reads = 0;
+      const tracker: StandaloneIssueTrackerApi = {
+        ...fakeStandaloneTracker({
+          getIssue: (input) => Effect.sync(() => {
+            reads++;
+            return issue(input.key);
+          }),
+          listIssues: () =>
+            Effect.succeed({ items: [issue("PLAN-1")], nextCursor: null, warning: "Partial" }),
+        }),
+        canonicalIssueKey: (scope, key) =>
+          key === "PLAN-1" || key === `${scope}-1` ? `${scope}-1` : undefined,
+      };
+      const service = yield* makeService({
+        projects: [project({ id: "web" })],
+        trackers: [tracker],
+        bindings: { web: { tracker: LINEAR, scope: "a.PLAN", additionalScopes: ["b.PLAN"] } },
+      });
+      const projectId = "web" as ProjectId;
+      expect(yield* Effect.flip(service.projectScope(projectId, { key: "PLAN-1" }))).toMatchObject({
+        detail: expect.stringContaining("Ambiguous"),
+      });
+      const ref = yield* service.projectScope(projectId, { key: "b.PLAN-1" });
+      expect(ref.scope).toBe("b.PLAN");
+      yield* service.detail({ ...ref, key: "b.PLAN-1" });
+      yield* service.detail({ ...ref, key: "PLAN-1" });
+      expect(reads).toBe(1);
+      yield* service.comment({ ...ref, key: "PLAN-1", body: "ok" });
+      yield* service.detail({ ...ref, key: "b.PLAN-1" });
+      expect(reads).toBe(2);
+      const page = yield* service.list({ state: "open", projectId });
+      expect(page.entries).toHaveLength(2);
+      expect(page.errors[0]?.message).toBe("Partial");
+    }),
+  );
+
   it.effect("reads another repository on the same host but refuses to write to it", () =>
     Effect.gen(function* () {
       const writes: string[] = [];

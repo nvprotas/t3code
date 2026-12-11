@@ -262,13 +262,15 @@ export const make = Effect.gen(function* () {
             30,
           );
           jobs.push(...result.value.jobs.filter((job) => job.head_sha === pr.head.sha));
-          if (result.nextPage === null) break;
+          const nextJobsPage =
+            result.nextPage ?? (jobsPage * 30 < result.value.total_count ? jobsPage + 1 : null);
+          if (nextJobsPage === null) break;
           if (count === MAX_PAGES - 1)
             return yield* failure(
               "getChangeRequestChecks",
               "GitVerse workflow jobs exceeded the page limit.",
             );
-          jobsPage = result.nextPage;
+          jobsPage = nextJobsPage;
         }
         return jobs.length === 0
           ? [runEntry]

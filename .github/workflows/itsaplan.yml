@@ -1,6 +1,7 @@
 name: It's a Plan issue tracker
 
 on:
+  workflow_call:
   push:
     branches:
       - feat/itsaplan-issues

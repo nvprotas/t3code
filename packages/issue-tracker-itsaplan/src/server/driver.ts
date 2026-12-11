@@ -254,7 +254,10 @@ export const make: Effect.Effect<
     kind: ITSAPLAN_KIND,
     standalone: descriptor,
     parseIssueUrl: parseItsaPlanIssueUrl,
-    matchesIssueKey: (scope, key) => sequenceNumber({ scope, key }) !== undefined,
+    canonicalIssueKey: (scope, key) => {
+      const sequence = sequenceNumber({ scope, key });
+      return sequence === undefined ? undefined : `${scope}-${sequence}`;
+    },
     capabilities: {
       create: true,
       edit: true,
@@ -311,19 +314,22 @@ export const make: Effect.Effect<
         .join(" ");
       // The board route supplies authors and has no hard result limit. Text search is a
       // separate endpoint and also searches comments and fields that the board does not expose.
+      if (q.length > 200) {
+        return yield* Api.fail("search", "failed", "Shorten the query to fit the mention filter.");
+      }
+      const searchLimit = 500;
+      const readBoard = api
+        .send(connection, "list", { path: `${path}/board` }, Api.BoardIssues)
+        .pipe(Effect.map((batch) => batch.issues));
       const needBoard = !q || input.involvement === "authored";
       const [rows, matches] = yield* Effect.all(
         [
-          needBoard
-            ? api
-                .send(connection, "list", { path: `${path}/board` }, Api.BoardIssues)
-                .pipe(Effect.map((batch) => batch.issues))
-            : Effect.succeed([]),
+          needBoard ? readBoard : Effect.succeed([]),
           q
             ? api.send(
                 connection,
                 "search",
-                { path: `${path}/search`, query: { q: q.slice(0, 200), limit: 500 } },
+                { path: `${path}/search`, query: { q, limit: searchLimit } },
                 Api.Search,
               )
             : Effect.succeed([]),
@@ -331,7 +337,23 @@ export const make: Effect.Effect<
         { concurrency: 2 },
       );
       const matchingIds = new Set(matches.filter((row) => !row.archived).map((row) => row.id));
-      const source = needBoard ? rows : matches;
+      // Search has no continuation token. Retain remote hits and recover additional
+      // literal matches from every active card, before applying filters and paging.
+      const capped = matches.length >= searchLimit;
+      const cards = capped && !needBoard ? yield* readBoard : rows;
+      if (capped) {
+        const words = q.toLowerCase().split(/\s+/u);
+        for (const card of cards) {
+          if (card.archivedAt !== null) continue;
+          const text = [card.identifier, card.title, card.description].join(" ").toLowerCase();
+          if (words.every((word) => text.includes(word))) matchingIds.add(card.id);
+        }
+      }
+      const source = needBoard
+        ? rows
+        : capped
+          ? [...new Map([...matches, ...cards].map((row) => [row.id, row] as const)).values()]
+          : matches;
       const labelIds = (input.labels ?? []).map(
         (name) => board.labels.find((label) => label.name.toLowerCase() === name.toLowerCase())?.id,
       );
@@ -363,6 +385,9 @@ export const make: Effect.Effect<
       const items = page.slice(0, input.limit);
       const last = items.at(-1)?.row;
       return {
+        ...(capped
+          ? { warning: "It's a Plan returned 500 hits. Board text was also searched. Narrow the query for complete comment, custom field and fuzzy matches." }
+          : {}),
         items: items.map(({ item }) => item),
         nextCursor: last && page.length > items.length ? `${last[date]}/${last.id}` : null,
       };

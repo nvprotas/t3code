@@ -77,6 +77,8 @@ export type TrackerIssueSummary = Omit<IssueSummary, "tracker" | "host" | "scope
 export type TrackerIssueLink = Pick<TrackerIssueSummary, "title" | "url" | "displayKey">;
 
 export interface TrackerIssuePage {
+  /** Partial search results remain usable, with a scope-specific warning. */
+  readonly warning?: string;
   readonly items: ReadonlyArray<TrackerIssueSummary>;
   /** Where the next slice starts, or null once the tracker has nothing more. Opaque. */
   readonly nextCursor: string | null;
@@ -228,7 +230,7 @@ export interface StandaloneIssueTrackerApi extends IssueTrackerApi {
   /** Retains the workspace identity so canonical URLs can disambiguate repeated scope keys. */
   readonly parseIssueUrl: (url: URL) => (IssueLink & { readonly workspace: string }) | null;
   /** Recognises an issue key when the scope includes a namespace absent from its display key. */
-  readonly matchesIssueKey?: (scope: string, key: string) => boolean;
+  readonly canonicalIssueKey?: (scope: string, key: string) => string | undefined;
   /**
    * Who a credential signs in as and which scopes it reaches, asked of the tracker itself. Run on
    * a credential before it is stored, and on the stored one to report connection status.
