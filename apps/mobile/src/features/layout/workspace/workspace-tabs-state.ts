@@ -18,7 +18,7 @@ export type WorkspaceTab = NavigationTab;
 export type WorkspaceSearchTab = WorkspaceTab | "settings";
 export type WorkspaceSearchMode = "resting" | "active" | "expanded";
 
-/** Settings and the list tabs pair a list with a detail column; Office and Usage are one page. */
+/** Settings and the list tabs pair a list with a detail column; Usage and Workflows are single pages. */
 export function workspaceUsesColumns(tab: WorkspaceTab, settingsOpen = false) {
   return settingsOpen || !isPageTab(tab);
 }
@@ -62,7 +62,6 @@ export function initialWorkspaceTabsState(
     selectionRevision: 0,
     tabs: {
       threads: emptyTab(),
-      office: emptyTab(),
       pullRequests: emptyTab(),
       issues: emptyTab(),
       workflows: emptyTab(),

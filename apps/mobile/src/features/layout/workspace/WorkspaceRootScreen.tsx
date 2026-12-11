@@ -183,7 +183,7 @@ function WorkspaceRootContent() {
           }}
         />
         <SafeAreaInsetsContext value={compactTabs ? { ...insets, bottom: 0 } : insets}>
-          {/* Office and Usage draw their own header, and skip their body themselves. */}
+          {/* Usage draws its own header and controls when to render its body. */}
           {headerOnly && (settingsOpen || !isPageTab(state.selectedTab)) ? null : settingsOpen ? (
             <WorkspaceSettingsList />
           ) : enabled.length === 0 ? (
