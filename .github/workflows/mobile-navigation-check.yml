@@ -1,0 +1,28 @@
+name: Mobile navigation check
+on:
+  push:
+    branches: [ci/mobile-navigation-no-office]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/drop-checkout-credentials
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --filter=@t3tools/mobile... --filter=@t3tools/monorepo --filter=@t3tools/oxlint-plugin-t3code
+      - name: Test mobile navigation
+        working-directory: apps/mobile
+        run: vp test run --config vite.config.ts src/features/layout/workspace/navigation-tab-order.test.ts src/features/layout/workspace/workspace-tabs-state.test.ts
+      - name: Typecheck mobile
+        working-directory: apps/mobile
+        run: vp run typecheck
