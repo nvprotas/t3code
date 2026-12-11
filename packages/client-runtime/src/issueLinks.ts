@@ -6,6 +6,10 @@ import {
   type RepositoryIdentity,
 } from "@t3tools/contracts";
 import {
+  ITSAPLAN_KIND,
+  parseItsaPlanIssueUrl,
+} from "@t3tools/issue-tracker-itsaplan/shared/issueUrl";
+import {
   LINEAR_HOST,
   LINEAR_KIND,
   parseLinearIssueUrl,
@@ -63,8 +67,11 @@ function parseIssueLink(
 
 function parseStandaloneIssueLink(url: string) {
   try {
-    const link = parseLinearIssueUrl(new URL(url));
-    return link === null ? null : { tracker: LINEAR_KIND, link };
+    const parsed = new URL(url);
+    const linear = parseLinearIssueUrl(parsed);
+    if (linear !== null) return { tracker: LINEAR_KIND, link: linear };
+    const itsaplan = parseItsaPlanIssueUrl(parsed);
+    return itsaplan === null ? null : { tracker: ITSAPLAN_KIND, link: itsaplan };
   } catch {
     return null;
   }
@@ -82,7 +89,7 @@ const LINEAR_LINK_HINT_PATTERN = new RegExp(
 
 /** A cheap pre-check, so text without such a link never asks for the bindings. */
 export function mayContainStandaloneIssueLink(text: string): boolean {
-  return LINEAR_LINK_HINT_PATTERN.test(text);
+  return LINEAR_LINK_HINT_PATTERN.test(text) || /\/issue\/[a-z][a-z0-9_]*-\d+/iu.test(text);
 }
 
 /**
@@ -105,7 +112,9 @@ function resolveStandaloneIssueLink<Project extends LinkProject>(
         (connection) =>
           connection.tracker === tracker &&
           connection.account !== null &&
-          connection.workspace?.toLowerCase() === link.workspace.toLowerCase(),
+          (tracker === ITSAPLAN_KIND
+            ? connection.workspace === link.workspace
+            : connection.workspace?.toLowerCase() === link.workspace.toLowerCase()),
       )
       .map((connection) => connection.accountId ?? null),
   );

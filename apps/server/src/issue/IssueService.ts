@@ -869,9 +869,19 @@ const make = Effect.gen(function* () {
     }
     const named = select?.scope?.trim().toLowerCase();
     const prefix = select?.key?.toLowerCase();
+    const key = select?.key?.trim();
+    const matching =
+      key === undefined
+        ? []
+        : supported.filter(
+            (candidate) =>
+              isStandaloneIssueTracker(candidate.api) &&
+              candidate.api.matchesIssueKey?.(candidate.scope, key) === true,
+          );
     const own =
       named === undefined
         ? (supported.find((candidate) => prefix?.startsWith(`${candidate.scope.toLowerCase()}-`)) ??
+          (matching.length === 1 ? matching[0] : undefined) ??
           supported[0])
         : supported.find((candidate) => candidate.scope.toLowerCase() === named);
     if (own === undefined) {
