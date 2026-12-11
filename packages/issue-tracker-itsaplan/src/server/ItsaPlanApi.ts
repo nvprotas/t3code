@@ -217,7 +217,7 @@ export const make = Effect.gen(function* () {
       }
       if (response.status < 200 || response.status >= 300) {
         const body = yield* response.text.pipe(Effect.orElseSucceed(() => ""));
-        const detail = Option.getOrUndefined(Schema.decodeUnknownOption(ErrorBody)(body))?.message;
+        const detail = Option.getOrUndefined(Schema.decodeOption(ErrorBody)(body))?.message;
         return yield* fail(
           operation,
           response.status === 404 ? "not-found" : "failed",

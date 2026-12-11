@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { StandaloneIssueTrackerApi } from "@t3tools/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@t3tools/source-control-core/server/IssueTrackerHost";
@@ -144,7 +143,7 @@ function fakeTracker(overrides: Readonly<Record<string, unknown>> = {}) {
   const host = Layer.succeed(
     IssueTrackerHost.IssueTrackerHost,
     IssueTrackerHost.IssueTrackerHost.of({
-      credentials: { get: () => Effect.succeed(Option.some(credential)) },
+      credentials: { get: () => Effect.succeedSome(credential) },
     }),
   );
   const tracker = make.pipe(
