@@ -1,3 +1,4 @@
+import * as SplashScreen from "expo-splash-screen";
 import { Component, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Pressable, ScrollView, Share, Text, View } from "react-native";
 
@@ -40,6 +41,10 @@ function ErrorScreen(props: {
   readonly reports: readonly string[];
   readonly onDismiss?: () => void;
 }) {
+  // The app's splash coordinator never mounts if startup fails.
+  useEffect(() => {
+    SplashScreen.hide();
+  }, []);
   const text = props.reports.join("\n\n");
   return (
     <View style={{ flex: 1, backgroundColor: "#1b1b1b", paddingTop: 56, padding: 16, gap: 12 }}>

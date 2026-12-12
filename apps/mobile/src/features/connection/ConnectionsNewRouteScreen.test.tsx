@@ -22,6 +22,7 @@ const { Children, harness } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", () => ({
+  ActivityIndicator: () => null,
   View: Children,
   Pressable: Children,
   Linking: { openSettings: vi.fn() },
@@ -51,9 +52,6 @@ vi.mock("expo-haptics", () => ({
   notificationAsync: harness.haptics,
   NotificationFeedbackType: { Success: "success", Error: "error" },
 }));
-vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
-vi.mock("../../connection/ssh/native", () => ({ isSshSupported: () => false }));
-vi.mock("./SshConnectionForm", () => ({ SshConnectionForm: () => null }));
 vi.mock("../../components/ui/ListRow", () => ({ ListRow: () => null }));
 vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
 vi.mock("../../connection/ssh/native", () => ({ isSshSupported: () => false }));
