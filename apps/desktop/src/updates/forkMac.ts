@@ -1,15 +1,15 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off -- Stream the DMG with a native AbortSignal and stage it outside the Effect runtime.
-import { execFile, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { once } from "node:events";
-import { createReadStream } from "node:fs";
-import { mkdtemp, open, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
-import { promisify } from "node:util";
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- Stream the DMG with a native AbortSignal and stage it outside the Effect runtime.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
+import * as NodeEvents from "node:events";
+import * as NodeFS from "node:fs";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeUtil from "node:util";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 
-const exec = promisify(execFile);
+const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 const repo = "nvprotas/t3code";
 const releases = `https://github.com/${repo}/releases/download`;
 const forkVersion = /^\d+\.\d+\.\d+-fork\.\d+$/u;
@@ -96,11 +96,11 @@ export async function downloadForkDmg(
     signal: AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]),
   });
   if (!response.ok || !response.body) throw new Error(`DMG download failed (${response.status}).`);
-  const dir = await mkdtemp(join(tmpdir(), "t3-fork-download-"));
-  const file = join(dir, "update.dmg");
+  const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-fork-download-"));
+  const file = NodePath.join(dir, "update.dmg");
   try {
-    const handle = await open(file, "wx", 0o600);
-    const hash = createHash("sha256");
+    const handle = await NodeFSP.open(file, "wx", 0o600);
+    const hash = NodeCrypto.createHash("sha256");
     let bytes = 0;
     let last = -1;
     try {
@@ -128,7 +128,7 @@ export async function downloadForkDmg(
       throw new Error("The DMG does not match the GitHub release.");
     return { ...release, downloadedFile: file };
   } catch (error) {
-    await rm(dir, { recursive: true, force: true });
+    await NodeFSP.rm(dir, { recursive: true, force: true });
     throw error;
   }
 }
@@ -160,13 +160,13 @@ exit 1
 export async function stageForkDmg(app: string, update: ForkRelease & { downloadedFile: string }) {
   if (!app.endsWith(".app") || app.startsWith("/Volumes/") || app.includes("/AppTranslocation/"))
     throw new Error("Move T3 Code to a writable Applications folder before updating.");
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(update.downloadedFile)) hash.update(chunk);
+  const hash = NodeCrypto.createHash("sha256");
+  for await (const chunk of NodeFS.createReadStream(update.downloadedFile)) hash.update(chunk);
   if (`sha256:${hash.digest("hex")}` !== update.digest)
     throw new Error("The downloaded DMG changed.");
-  const stage = await mkdtemp(join(dirname(app), ".t3-fork-install-"));
-  const mount = join(stage, "image");
-  const next = join(stage, "new.app");
+  const stage = await NodeFSP.mkdtemp(NodePath.join(NodePath.dirname(app), ".t3-fork-install-"));
+  const mount = NodePath.join(stage, "image");
+  const next = NodePath.join(stage, "new.app");
   let mounted = false;
   try {
     await exec("/usr/bin/hdiutil", [
@@ -179,46 +179,53 @@ export async function stageForkDmg(app: string, update: ForkRelease & { download
     ]);
     mounted = true;
     try {
-      await exec("/usr/bin/ditto", [join(mount, bundleName), next]);
+      await exec("/usr/bin/ditto", [NodePath.join(mount, bundleName), next]);
     } finally {
       await exec("/usr/bin/hdiutil", ["detach", mount, "-force"]);
       mounted = false;
     }
     const value = async (key: string) =>
       (
-        await exec("/usr/bin/plutil", ["-extract", key, "raw", join(next, "Contents/Info.plist")])
+        await exec("/usr/bin/plutil", [
+          "-extract",
+          key,
+          "raw",
+          NodePath.join(next, "Contents/Info.plist"),
+        ])
       ).stdout.trim();
     const executable = await value("CFBundleExecutable");
     if (
       (await value("CFBundleIdentifier")) !== "com.t3tools.t3code" ||
       (await value("CFBundleShortVersionString")) !== update.version ||
       !executable ||
-      basename(executable) !== executable
+      NodePath.basename(executable) !== executable
     )
       throw new Error("Unexpected T3 Code bundle.");
     await exec("/usr/bin/lipo", [
-      join(next, "Contents/MacOS", executable),
+      NodePath.join(next, "Contents/MacOS", executable),
       "-verify_arch",
       "arm64",
     ]);
     return stage;
   } catch (error) {
-    if (!mounted) await rm(stage, { recursive: true, force: true });
+    if (!mounted) await NodeFSP.rm(stage, { recursive: true, force: true });
     throw error;
   }
 }
 
 export async function cleanForkDownload(item: Awaited<ReturnType<typeof downloadForkDmg>>) {
-  await rm(dirname(item.downloadedFile), { recursive: true, force: true }).catch(() => undefined);
+  await NodeFSP.rm(NodePath.dirname(item.downloadedFile), { recursive: true, force: true }).catch(
+    () => undefined,
+  );
 }
 
 export async function installForkDmg(
   resources: string,
   update: Awaited<ReturnType<typeof downloadForkDmg>>,
 ) {
-  const app = resolve(resources, "../..");
+  const app = NodePath.resolve(resources, "../..");
   const stage = await stageForkDmg(app, update);
-  const helper = spawn(
+  const helper = NodeChildProcess.spawn(
     "/bin/bash",
     ["-c", replaceAfterExit, "t3-update", String(process.pid), app, stage, "/usr/bin/open"],
     {
@@ -228,6 +235,6 @@ export async function installForkDmg(
       env: { PATH: "/usr/bin:/bin" },
     },
   );
-  await once(helper, "spawn");
+  await NodeEvents.EventEmitter.once(helper, "spawn");
   helper.unref();
 }

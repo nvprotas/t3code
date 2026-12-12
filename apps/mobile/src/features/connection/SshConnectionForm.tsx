@@ -17,7 +17,7 @@ import {
   readSshCredentials,
   writeSshCredentials,
 } from "../../connection/ssh/credentials";
-import { isSshSupported, sshNativeErrorCode, type SshKeyInfo } from "../../connection/ssh/native";
+import { isSshSupported, type SshKeyInfo } from "../../connection/ssh/native";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { ConnectionFormField } from "./ConnectionFormField";
 import {
@@ -27,7 +27,7 @@ import {
 } from "./sshCredentialsCleanup";
 import { parseSshTarget } from "./sshTarget";
 import { SshKeyPicker } from "./SshKeyPicker";
-import { sshDiagnosticsText } from "../../connection/ssh/diagnostics";
+import { sshDiagnosticsText, sshNativeErrorCode } from "../../connection/ssh/diagnostics";
 import { useConnectionController } from "./useConnectionController";
 
 function sshErrorMessage(error: unknown): string {

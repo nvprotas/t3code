@@ -1,7 +1,32 @@
 import { sshTargetKey, type ConnectionAttemptError } from "@t3tools/client-runtime/connection";
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
 
-import type { SshNativeErrorCode } from "./native";
+/**
+ * Error codes the native module rejects with (`error.code`). Authentication and
+ * host-key codes need the user; the rest are transport failures worth retrying.
+ */
+const SSH_NATIVE_ERROR_CODES = [
+  "SSH_OPEN_FAILED",
+  "SSH_TIMEOUT",
+  "SSH_CANCELLED",
+  "SSH_AUTH_FAILED",
+  "SSH_PASSPHRASE_REQUIRED",
+  "SSH_KEY_INVALID",
+  "SSH_HOST_KEY_CHANGED",
+  "SSH_HOST_KEY_REJECTED",
+  "SSH_SESSION_CLOSED",
+  "SSH_EXEC_FAILED",
+  "SSH_FORWARD_FAILED",
+] as const;
+export type SshNativeErrorCode = (typeof SSH_NATIVE_ERROR_CODES)[number];
+
+export function sshNativeErrorCode(error: unknown): SshNativeErrorCode {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? (error as { readonly code: unknown }).code
+      : null;
+  return SSH_NATIVE_ERROR_CODES.find((candidate) => candidate === code) ?? "SSH_OPEN_FAILED";
+}
 
 export type SshStage =
   | "credentials"

@@ -32,7 +32,7 @@ jobs:
       - name: Typecheck GitVerse
         run: vp run --filter @t3tools/source-control-gitverse typecheck
       - name: Typecheck server integration
-        run: vp run --filter t3 typecheck
+        run: vp exec effect-tsgo tsrs --noEmit -p apps/server
       - name: Test GitVerse
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: vp run --filter @t3tools/source-control-gitverse test

@@ -57,7 +57,7 @@ jobs:
           sha256sum *.tar.gz *.dmg *.apk > SHA256SUMS
           gh release create "v$version" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false --title "T3 Code $version" \
-            --notes "Apple Silicon Macs can now check for newer nvprotas/t3code fork builds, download a verified DMG and restart to install. Install this build manually once in a writable Applications folder. Use the Stable channel for fork updates. Includes matching SSH server archives and the Android APK."
+            --notes "Based on T3 Code v${version%-fork.*}. Includes GitVerse, It's a Plan, Android SSH, local notifications and activity sorting. Apple Silicon Macs on v0.1.15-fork.4 or newer can update on the Stable channel. The DMG, signed APK and SSH server archives share the same fork version."
           gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets \
             --jq '.assets[] | [(.digest | sub("^sha256:"; "")), .name] | join("  ")' > "$RUNNER_TEMP/published.sha256"
           test "$(wc -l < "$RUNNER_TEMP/published.sha256")" -eq 6

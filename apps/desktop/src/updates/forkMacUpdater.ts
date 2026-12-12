@@ -1,4 +1,4 @@
-import { EventEmitter } from "node:events";
+import * as NodeEvents from "node:events";
 import * as Effect from "effect/Effect";
 import * as Updater from "../electron/ElectronUpdater.ts";
 import { cleanForkDownload, checkForkRelease, downloadForkDmg, installForkDmg } from "./forkMac.ts";
@@ -9,7 +9,7 @@ export function forkMacUpdater(
   current: string,
   resources: string,
 ): Updater.ElectronUpdater["Service"] {
-  const events = new EventEmitter();
+  const events = new NodeEvents.EventEmitter();
   let offer: Awaited<ReturnType<typeof checkForkRelease>>;
   let download: Awaited<ReturnType<typeof downloadForkDmg>> | undefined;
   const channel = "latest";

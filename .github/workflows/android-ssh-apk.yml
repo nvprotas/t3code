@@ -108,11 +108,11 @@ jobs:
       # still builds for device testing; any failed check fails the run.
       - name: Typecheck ssh package
         if: ${{ !cancelled() }}
-        run: pnpm --filter @t3tools/ssh run typecheck
+        run: vp exec effect-tsgo tsrs --noEmit -p packages/ssh
 
       - name: Typecheck mobile
         if: ${{ !cancelled() }}
-        run: pnpm --filter @t3tools/mobile run typecheck
+        run: vp exec effect-tsgo tsrs --noEmit -p apps/mobile
 
       - name: Test ssh package
         if: ${{ !cancelled() }}
@@ -137,7 +137,7 @@ jobs:
 
       - name: Lint
         if: ${{ !cancelled() }}
-        run: vp lint apps/mobile/src/connection/ssh apps/mobile/src/features/connection apps/mobile/src/features/settings/EnvironmentRoutesSection.tsx apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx apps/mobile/src/features/agent-awareness packages/ssh/src
+        run: vp exec effect-tsgo vp check --no-fmt apps/mobile/src/connection/ssh apps/mobile/src/features/connection apps/mobile/src/features/settings/EnvironmentRoutesSection.tsx apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx apps/mobile/src/features/agent-awareness packages/ssh/src
 
       - name: Setup Java
         if: ${{ !cancelled() }}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as GitVerseApi from "./GitVerseApi.ts";
 import * as GitVerseIssueTracker from "./GitVerseIssueTracker.ts";
 
@@ -34,12 +33,10 @@ const reply = (value: unknown, nextPage: number | null = null): Reply => ({
 });
 function tracker(answer: (input: Request) => Reply) {
   return GitVerseIssueTracker.make.pipe(
-    Effect.provide(
-      Layer.mock(GitVerseApi.GitVerseApi)({
-        request: (input) => Effect.sync(() => answer(input).text),
-        page: (input) => Effect.sync(() => answer(input)),
-      }),
-    ),
+    Effect.provideService(GitVerseApi.GitVerseApi, {
+      request: (input) => Effect.sync(() => answer(input).text),
+      page: (input) => Effect.sync(() => answer(input)),
+    }),
   );
 }
 function detailAnswer(input: Request): Reply {
@@ -304,12 +301,10 @@ describe("GitVerseIssueTracker", () => {
       for (const reason of ["unauthenticated", "rate-limited", "not-found", "failed"] as const) {
         const error = new GitVerseApi.GitVerseApiError({ operation: "test", reason, status: 429 });
         const api = yield* GitVerseIssueTracker.make.pipe(
-          Effect.provide(
-            Layer.mock(GitVerseApi.GitVerseApi)({
-              request: () => Effect.fail(error),
-              page: () => Effect.fail(error),
-            }),
-          ),
+          Effect.provideService(GitVerseApi.GitVerseApi, {
+            request: () => Effect.fail(error),
+            page: () => Effect.fail(error),
+          }),
         );
         expect(yield* api.getViewer(target).pipe(Effect.flip)).toMatchObject({
           tracker: "gitverse",

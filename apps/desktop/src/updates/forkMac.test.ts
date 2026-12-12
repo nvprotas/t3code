@@ -1,15 +1,17 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Exercise real filesystem replacements and the same detached shell script used on macOS.
-import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
+// oxlint-disable effecttsgo/node-builtin-import -- Exercise real filesystem replacements and the same detached shell script used on macOS.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeUtil from "node:util";
 import * as Effect from "effect/Effect";
 import * as DesktopUpdates from "./DesktopUpdates.ts";
 import { makeHarness, flushCallbacks } from "./updatesTestHarness.ts";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { vi } from "vite-plus/test";
 import {
   downloadForkDmg,
   replaceAfterExit,
@@ -18,7 +20,7 @@ import {
   usesForkMacUpdates,
 } from "./forkMac.ts";
 
-const digest = `sha256:${createHash("sha256").update("dmg").digest("hex")}`;
+const digest = `sha256:${NodeCrypto.createHash("sha256").update("dmg").digest("hex")}`;
 function release(version: string) {
   const name = `T3-Code-${version}-macos-arm64.dmg`;
   return {
@@ -79,19 +81,19 @@ it("rejects a damaged download", async () => {
   }
 });
 
-it.skipIf(process.platform === "win32")(
+it.skipIf(HostProcess.Platform.defaultValue() === "win32")(
   "replaces a bundle and restores it if launch fails",
   async () => {
-    const dir = await mkdtemp(join(tmpdir(), "t3 test-"));
-    const app = join(dir, "T3 Code (Beta).app");
+    const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3 test-"));
+    const app = NodePath.join(dir, "T3 Code (Beta).app");
     try {
-      await mkdir(app);
-      await writeFile(join(app, "version"), "old");
+      await NodeFSP.mkdir(app);
+      await NodeFSP.writeFile(NodePath.join(app, "version"), "old");
       for (const fail of [true, false]) {
-        const stage = await mkdtemp(join(dir, "stage-"));
-        await mkdir(join(stage, "new.app"));
-        await writeFile(join(stage, "new.app/version"), "new");
-        const run = promisify(execFile)("/bin/bash", [
+        const stage = await NodeFSP.mkdtemp(NodePath.join(dir, "stage-"));
+        await NodeFSP.mkdir(NodePath.join(stage, "new.app"));
+        await NodeFSP.writeFile(NodePath.join(stage, "new.app/version"), "new");
+        const run = NodeUtil.promisify(NodeChildProcess.execFile)("/bin/bash", [
           "-c",
           replaceAfterExit,
           "test",
@@ -102,70 +104,70 @@ it.skipIf(process.platform === "win32")(
         ]);
         if (fail) await expect(run).rejects.toThrow();
         else await run;
-        expect(await readFile(join(app, "version"), "utf8")).toBe(fail ? "old" : "new");
+        expect(await NodeFSP.readFile(NodePath.join(app, "version"), "utf8")).toBe(
+          fail ? "old" : "new",
+        );
       }
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await NodeFSP.rm(dir, { recursive: true, force: true });
     }
   },
 );
 
 const dmg = process.env.T3_FORK_TEST_DMG;
-it.skipIf(!dmg)(
-  "stages the real release DMG and verifies the replacement bundle",
-  async () => {
-    const dir = await mkdtemp(join(tmpdir(), "t3-stage-test-"));
-    try {
-      const version = process.env.T3_FORK_TEST_VERSION!;
-      const hash = createHash("sha256");
-      for await (const chunk of createReadStream(dmg!)) hash.update(chunk);
-      const stage = await stageForkDmg(join(dir, "T3 Code.app"), {
-        version,
-        digest: `sha256:${hash.digest("hex")}`,
-        downloadedFile: dmg!,
-        size: (await stat(dmg!)).size,
-        releaseDate: "",
-        releaseNotes: "",
-        url: "",
-      });
-      expect((await stat(join(stage, "new.app/Contents/Info.plist"))).isFile()).toBe(true);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  },
-  180_000,
-);
-
-it("checks the fork and downloads through the desktop UI without an Electron feed", async () => {
-  const harness = makeHarness({
-    processArch: "arm64",
-    appVersion: "0.1.15-fork.3",
-    env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
-  });
-  const next = release("0.1.15-fork.4");
-  vi.stubGlobal("fetch", async (url: string) => {
-    if (url === "https://api.github.com/repos/nvprotas/t3code/releases?per_page=100")
-      return Response.json([next]);
-    if (url === next.assets[0]!.browser_download_url) return new Response("dmg");
-    throw new Error("Unexpected URL");
-  });
+it.skipIf(!dmg)("stages the real release DMG and verifies the replacement bundle", async () => {
+  const dir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-stage-test-"));
   try {
-    await Effect.runPromise(
-      Effect.scoped(
+    const version = process.env.T3_FORK_TEST_VERSION!;
+    const hash = NodeCrypto.createHash("sha256");
+    for await (const chunk of NodeFS.createReadStream(dmg!)) hash.update(chunk);
+    const stage = await stageForkDmg(NodePath.join(dir, "T3 Code.app"), {
+      version,
+      digest: `sha256:${hash.digest("hex")}`,
+      downloadedFile: dmg!,
+      size: (await NodeFSP.stat(dmg!)).size,
+      releaseDate: "",
+      releaseNotes: "",
+      url: "",
+    });
+    expect((await NodeFSP.stat(NodePath.join(stage, "new.app/Contents/Info.plist"))).isFile()).toBe(
+      true,
+    );
+  } finally {
+    await NodeFSP.rm(dir, { recursive: true, force: true });
+  }
+});
+
+it.live("checks the fork and downloads through the desktop UI without an Electron feed", () =>
+  Effect.gen(function* () {
+    const harness = makeHarness({
+      processArch: "arm64",
+      appVersion: "0.1.15-fork.4",
+      env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
+    });
+    const next = release("0.1.16-fork.1");
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url === "https://api.github.com/repos/nvprotas/t3code/releases?per_page=100")
+        return Response.json([next]);
+      if (url === next.assets[0]!.browser_download_url) return new Response("dmg");
+      throw new Error("Unexpected URL");
+    });
+    try {
+      yield* Effect.scoped(
         Effect.gen(function* () {
           const updates = yield* DesktopUpdates.DesktopUpdates;
           yield* updates.configure;
           yield* updates.check("poll");
           yield* flushCallbacks;
-          expect((yield* updates.getState).availableVersion).toBe("0.1.15-fork.4");
+          expect((yield* updates.getState).availableVersion).toBe("0.1.16-fork.1");
           yield* updates.download;
           yield* flushCallbacks;
-          expect((yield* updates.getState).downloadedVersion).toBe("0.1.15-fork.4");
+          expect((yield* updates.getState).downloadedVersion).toBe("0.1.16-fork.1");
           expect(harness.checkCount()).toBe(0);
         }),
-      ).pipe(Effect.provide(harness.layer)),
-    );
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
+      ).pipe(Effect.provide(harness.layer));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }),
+);

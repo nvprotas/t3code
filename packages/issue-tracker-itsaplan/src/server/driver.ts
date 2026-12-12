@@ -386,7 +386,10 @@ export const make: Effect.Effect<
       const last = items.at(-1)?.row;
       return {
         ...(capped
-          ? { warning: "It's a Plan returned 500 hits. Board text was also searched. Narrow the query for complete comment, custom field and fuzzy matches." }
+          ? {
+              warning:
+                "It's a Plan returned 500 hits. Board text was also searched. Narrow the query for complete comment, custom field and fuzzy matches.",
+            }
           : {}),
         items: items.map(({ item }) => item),
         nextCursor: last && page.length > items.length ? `${last[date]}/${last.id}` : null,

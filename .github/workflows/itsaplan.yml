@@ -41,4 +41,7 @@ jobs:
         working-directory: apps/server
         run: vp test run src/issue/IssueService.test.ts
       - name: Typecheck the adapter, server, and clients
-        run: vp run --filter @t3tools/issue-tracker-itsaplan --filter t3 --filter @t3tools/client-runtime --filter @t3tools/web typecheck
+        run: |
+          for project in packages/issue-tracker-itsaplan apps/server packages/client-runtime apps/web; do
+            vp exec effect-tsgo tsrs --noEmit -p "$project"
+          done

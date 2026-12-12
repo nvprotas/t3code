@@ -1,6 +1,5 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as GitVerseApi from "./GitVerseApi.ts";
 import * as Provider from "./GitVersePullRequestProvider.ts";
 import * as Json from "./gitVersePullRequestJson.ts";
@@ -39,17 +38,15 @@ const setup = (
   nextPage: (input: Request) => number | null = () => null,
 ) =>
   Provider.make.pipe(
-    Effect.provide(
-      Layer.mock(GitVerseApi.GitVerseApi)({
-        request: (input) =>
-          Effect.sync(() => {
-            const value = reply(input);
-            return typeof value === "string" ? value : JSON.stringify(value);
-          }),
-        page: (input) =>
-          Effect.sync(() => ({ text: JSON.stringify(reply(input)), nextPage: nextPage(input) })),
-      }),
-    ),
+    Effect.provideService(GitVerseApi.GitVerseApi, {
+      request: (input) =>
+        Effect.sync(() => {
+          const value = reply(input);
+          return typeof value === "string" ? value : JSON.stringify(value);
+        }),
+      page: (input) =>
+        Effect.sync(() => ({ text: JSON.stringify(reply(input)), nextPage: nextPage(input) })),
+    }),
   );
 const readReply = (input: Request) =>
   input.path === "/user"
@@ -359,15 +356,12 @@ it.effect(
         ["not-found", 404, "not-found"],
         ["failed", 403, "forbidden"],
       ] as const) {
+        const error = new GitVerseApi.GitVerseApiError({ operation: "read", reason, status });
         const provider = yield* Provider.make.pipe(
-          Effect.provide(
-            Layer.mock(GitVerseApi.GitVerseApi)({
-              request: () =>
-                Effect.fail(
-                  new GitVerseApi.GitVerseApiError({ operation: "read", reason, status }),
-                ),
-            }),
-          ),
+          Effect.provideService(GitVerseApi.GitVerseApi, {
+            request: () => Effect.fail(error),
+            page: () => Effect.fail(error),
+          }),
         );
         assert.strictEqual((yield* Effect.flip(provider.getViewer(reference))).reason, expected);
       }

@@ -41,13 +41,12 @@ function ErrorScreen(props: {
   readonly reports: readonly string[];
   readonly onDismiss?: () => void;
 }) {
-  // The app's splash coordinator never mounts if startup fails.
-  useEffect(() => {
-    SplashScreen.hide();
-  }, []);
   const text = props.reports.join("\n\n");
   return (
-    <View style={{ flex: 1, backgroundColor: "#1b1b1b", paddingTop: 56, padding: 16, gap: 12 }}>
+    <View
+      onLayout={SplashScreen.hide}
+      style={{ flex: 1, backgroundColor: "#1b1b1b", paddingTop: 56, padding: 16, gap: 12 }}
+    >
       <Text style={{ color: "#fff", fontSize: 18, fontWeight: "700" }}>{TITLE}</Text>
       <ScrollView style={{ flex: 1 }}>
         <Text selectable style={{ color: "#fca5a5", fontSize: 12, fontFamily: "monospace" }}>

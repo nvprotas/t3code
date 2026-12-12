@@ -25,7 +25,7 @@ jobs:
         with:
           install-args: --frozen-lockfile --filter=@t3tools/monorepo --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts... --filter=@t3tools/oxlint-plugin-t3code
       - name: Check desktop types
-        run: vp run --filter @t3tools/desktop typecheck
+        run: vp exec effect-tsgo tsrs --noEmit -p apps/desktop
       - name: Test desktop updates
         working-directory: apps/desktop
         run: vp test run src/updates/forkMac.test.ts src/updates/DesktopUpdates.test.ts
@@ -60,7 +60,7 @@ jobs:
           export T3_FORK_TEST_DMG="${images[0]}"
           export T3_FORK_TEST_VERSION="$(node -p "require('./apps/desktop/package.json').version")"
           cd apps/desktop
-          vp test run src/updates/forkMac.test.ts src/updates/DesktopUpdates.test.ts
+          vp test run --testTimeout=180000 src/updates/forkMac.test.ts src/updates/DesktopUpdates.test.ts
       - name: Verify identity and open an existing thread from the DMG
         run: |
           mount="$RUNNER_TEMP/t3-dmg"

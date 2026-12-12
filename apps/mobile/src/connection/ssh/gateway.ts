@@ -23,12 +23,14 @@ import { buildMobilePairingScript, REMOTE_RUNTIME_DISCOVERY_SCRIPT } from "@t3to
 import * as Effect from "effect/Effect";
 import * as Clock from "effect/Clock";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
-import type { readSshCredentials, updateSshCredentials, SshTargetCredentials } from "./credentials";
-import { sshNativeErrorCode, type T3SshNativeModule } from "./native";
-import { startSshDiagnostics, type SshStage } from "./diagnostics";
+import type { readSshCredentials, updateSshCredentials } from "./credentials";
+import type { SshTargetCredentials } from "./credentialStore";
+import type { T3SshNativeModule } from "./native";
+import { sshNativeErrorCode, startSshDiagnostics, type SshStage } from "./diagnostics";
 import type { requestHostKeyConfirmation, requestPassphrase } from "./prompts";
 
 export type MobileSshTransport = Pick<
@@ -74,8 +76,8 @@ const RuntimeDiscovery = Schema.Struct({
   ),
   alive: Schema.Boolean,
 });
-const decodeDiscovery = Schema.decodeEffect(fromLenientJson(RuntimeDiscovery));
-const decodePairing = Schema.decodeEffect(
+const decodeDiscovery = Schema.decodeOption(fromLenientJson(RuntimeDiscovery));
+const decodePairing = Schema.decodeOption(
   fromLenientJson(Schema.Struct({ credential: Schema.String.check(Schema.isMinLength(1)) })),
 );
 
@@ -371,17 +373,14 @@ export function makeMobileSshGateway(
               detail: "Could not discover the remote T3 Code server.",
             });
           }
-          const { runtime, alive } = yield* decodeDiscovery(
-            extractJsonObject(discovery.stdout),
-          ).pipe(
-            Effect.mapError(
-              () =>
-                new ConnectionTransientError({
-                  reason: "remote-unavailable",
-                  detail: "The remote T3 Code runtime state is invalid.",
-                }),
-            ),
-          );
+          const state = decodeDiscovery(extractJsonObject(discovery.stdout));
+          if (Option.isNone(state)) {
+            return yield* new ConnectionTransientError({
+              reason: "remote-unavailable",
+              detail: "The remote T3 Code runtime state is invalid.",
+            });
+          }
+          const { runtime, alive } = state.value;
           if (runtime === null || !alive) {
             return yield* new ConnectionTransientError({
               reason: "remote-unavailable",
@@ -529,15 +528,15 @@ export function makeMobileSshGateway(
                     detail: "The remote T3 Code server could not issue a pairing credential.",
                   });
                 }
-                const { credential } = yield* decodePairing(extractJsonObject(result.stdout)).pipe(
-                  Effect.mapError(
-                    () =>
-                      new ConnectionTransientError({
-                        reason: "remote-unavailable",
-                        detail: "The remote T3 Code pairing response is invalid.",
-                      }),
-                  ),
-                );
+                // A schema error can contain the raw pairing credential.
+                const pairing = decodePairing(extractJsonObject(result.stdout));
+                if (Option.isNone(pairing)) {
+                  return yield* new ConnectionTransientError({
+                    reason: "remote-unavailable",
+                    detail: "The remote T3 Code pairing response is invalid.",
+                  });
+                }
+                const { credential } = pairing.value;
                 rememberSecret(credential);
                 const access = yield* deps
                   .bootstrapRemoteBearerSession({ httpBaseUrl, credential })

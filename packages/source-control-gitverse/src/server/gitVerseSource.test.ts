@@ -47,7 +47,7 @@ const pull = (number = 1, owner = "alice", merged = false) => ({
 });
 const fs = FileSystem.layerNoop({ readFileString: () => Effect.succeed("PR body") });
 const apiLayer = (overrides: Partial<GitVerseApi.GitVerseApi["Service"]> = {}) =>
-  Layer.mock(GitVerseApi.GitVerseApi)({
+  Layer.succeed(GitVerseApi.GitVerseApi)({
     request: () => Effect.succeed(JSON.stringify(pull())),
     page: () => Effect.succeed({ text: "[]", nextPage: null }),
     ...overrides,

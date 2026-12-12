@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The scripts run through a real sh in a temporary HOME.
+// oxlint-disable effecttsgo/node-builtin-import -- The scripts run through a real sh in a temporary HOME.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

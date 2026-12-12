@@ -123,7 +123,9 @@ export const fail = (
     ...(retryAt === undefined ? {} : { retryAt }),
   });
 
-const ErrorBody = Schema.fromJsonString(Schema.Struct({ message: Schema.String }));
+const decodeErrorBody = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Struct({ message: Schema.String })),
+);
 
 function baseUrl(input: string | undefined): string | null {
   const url = URL.parse(input?.trim() ?? "");
@@ -217,7 +219,7 @@ export const make = Effect.gen(function* () {
       }
       if (response.status < 200 || response.status >= 300) {
         const body = yield* response.text.pipe(Effect.orElseSucceed(() => ""));
-        const detail = Option.getOrUndefined(Schema.decodeOption(ErrorBody)(body))?.message;
+        const detail = Option.getOrUndefined(decodeErrorBody(body))?.message;
         return yield* fail(
           operation,
           response.status === 404 ? "not-found" : "failed",

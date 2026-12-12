@@ -206,10 +206,11 @@ describe("IssueService", () => {
       let reads = 0;
       const tracker: StandaloneIssueTrackerApi = {
         ...fakeStandaloneTracker({
-          getIssue: (input) => Effect.sync(() => {
-            reads++;
-            return issue(input.key);
-          }),
+          getIssue: (input) =>
+            Effect.sync(() => {
+              reads++;
+              return issue(input.key);
+            }),
           listIssues: () =>
             Effect.succeed({ items: [issue("PLAN-1")], nextCursor: null, warning: "Partial" }),
         }),

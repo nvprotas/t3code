@@ -6,11 +6,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { vi } from "vite-plus/test";
 
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
-
 import { sshDiagnosticsText } from "./diagnostics";
-import type { SshTargetCredentials } from "./credentials";
+import type { SshTargetCredentials } from "./credentialStore";
 import {
   makeMobileSshGateway,
   type MobileSshGatewayDeps,
