@@ -3,14 +3,34 @@ name: Fork macOS DMG
 on:
   workflow_call:
   push:
-    branches: ["build/dmg-v*"]
+    branches: ["build/dmg-v*", "feat/macos-fork-updates"]
 
 permissions:
   contents: read
 
 jobs:
-  dmg:
+  check:
     if: github.repository == 'nvprotas/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/drop-checkout-credentials
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --frozen-lockfile --filter=@t3tools/monorepo --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts... --filter=@t3tools/oxlint-plugin-t3code
+      - name: Check desktop types
+        run: vp run --filter @t3tools/desktop typecheck
+      - name: Test desktop updates
+        working-directory: apps/desktop
+        run: vp test run src/updates/forkMac.test.ts src/updates/DesktopUpdates.test.ts
+  dmg:
+    if: github.repository == 'nvprotas/t3code' && !startsWith(github.ref_name, 'feat/')
     # Re-running failed jobs switches ARM64 pools without rebuilding other assets.
     runs-on: ${{ github.run_attempt == 1 && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 60
@@ -34,6 +54,13 @@ jobs:
           export APP_VERSION="$version"
           node scripts/update-release-package-versions.ts "$version"
           node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch arm64 --build-version "$version" --verbose
+      - name: Test fork updates against the packaged DMG
+        run: |
+          images=("$PWD"/release/*.dmg)
+          export T3_FORK_TEST_DMG="${images[0]}"
+          export T3_FORK_TEST_VERSION="$(node -p "require('./apps/desktop/package.json').version")"
+          cd apps/desktop
+          vp test run src/updates/forkMac.test.ts src/updates/DesktopUpdates.test.ts
       - name: Verify identity and open an existing thread from the DMG
         run: |
           mount="$RUNNER_TEMP/t3-dmg"
