@@ -23,10 +23,11 @@ export function forkMacUpdater(
       const notify = listener as unknown as (...args: unknown[]) => void;
       return Effect.acquireRelease(
         Effect.sync(() => events.on(name, notify)),
-        () => Effect.promise(async () => {
-          events.off(name, notify);
-          if (name === "update-downloaded" && download) await clean(download);
-        }),
+        () =>
+          Effect.promise(async () => {
+            events.off(name, notify);
+            if (name === "update-downloaded" && download) await clean(download);
+          }),
       ).pipe(Effect.asVoid);
     },
     checkForUpdates: Effect.tryPromise({
@@ -50,18 +51,20 @@ export function forkMacUpdater(
       },
       catch: (cause) => new Updater.ElectronUpdaterDownloadUpdateError({ channel, cause }),
     }),
-    quitAndInstall: (options) => Effect.tryPromise({
-      try: async () => {
-        if (!download || download.digest !== offer?.digest) {
-          throw new Error("The release changed. Check for updates again.");
-        }
-        const electron = await import("electron");
-        await installForkDmg(resources, download);
-        await clean(download);
-        electron.autoUpdater.emit("before-quit-for-update");
-        electron.app.quit();
-      },
-      catch: (cause) => new Updater.ElectronUpdaterQuitAndInstallError({ ...options, channel, cause }),
-    }),
+    quitAndInstall: (options) =>
+      Effect.tryPromise({
+        try: async () => {
+          if (!download || download.digest !== offer?.digest) {
+            throw new Error("The release changed. Check for updates again.");
+          }
+          const electron = await import("electron");
+          await installForkDmg(resources, download);
+          await clean(download);
+          electron.autoUpdater.emit("before-quit-for-update");
+          electron.app.quit();
+        },
+        catch: (cause) =>
+          new Updater.ElectronUpdaterQuitAndInstallError({ ...options, channel, cause }),
+      }),
   };
 }

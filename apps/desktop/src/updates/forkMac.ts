@@ -22,8 +22,13 @@ export function usesForkMacUpdates(env: {
   isPackaged: boolean;
   isDevelopment: boolean;
 }) {
-  return env.platform === "darwin" && env.processArch === "arm64" && env.isPackaged &&
-    !env.isDevelopment && forkVersion.test(env.appVersion);
+  return (
+    env.platform === "darwin" &&
+    env.processArch === "arm64" &&
+    env.isPackaged &&
+    !env.isDevelopment &&
+    forkVersion.test(env.appVersion)
+  );
 }
 
 interface ForkRelease {
@@ -41,18 +46,33 @@ export function selectForkRelease(input: unknown, current: string): ForkRelease 
   for (const release of input) {
     if (release?.draft !== false || typeof release.tag_name !== "string") continue;
     const version = release.tag_name.slice(1);
-    if (!release.tag_name.startsWith("v") || !forkVersion.test(version) ||
-        compareSemverVersions(version, best?.version ?? current) <= 0) continue;
+    if (
+      !release.tag_name.startsWith("v") ||
+      !forkVersion.test(version) ||
+      compareSemverVersions(version, best?.version ?? current) <= 0
+    )
+      continue;
     const name = `T3-Code-${version}-macos-arm64.dmg`;
     const url = `${releases}/v${version}/${name}`;
     if (!Array.isArray(release.assets)) continue;
     const asset = release.assets.find((item: { name?: string }) => item?.name === name);
-    if (asset?.browser_download_url !== url || asset.state !== "uploaded" ||
-        !Number.isSafeInteger(asset.size) || asset.size <= 0 ||
-        typeof asset.digest !== "string" || !/^sha256:[a-f0-9]{64}$/u.test(asset.digest)) continue;
-    best = { version, url, size: asset.size, digest: asset.digest,
+    if (
+      asset?.browser_download_url !== url ||
+      asset.state !== "uploaded" ||
+      !Number.isSafeInteger(asset.size) ||
+      asset.size <= 0 ||
+      typeof asset.digest !== "string" ||
+      !/^sha256:[a-f0-9]{64}$/u.test(asset.digest)
+    )
+      continue;
+    best = {
+      version,
+      url,
+      size: asset.size,
+      digest: asset.digest,
       releaseNotes: typeof release.body === "string" ? release.body : "",
-      releaseDate: release.published_at };
+      releaseDate: release.published_at,
+    };
   }
   return best;
 }
@@ -137,21 +157,26 @@ fi
 exit 1
 `;
 
-export async function stageForkDmg(
-  app: string,
-  update: ForkRelease & { downloadedFile: string },
-) {
+export async function stageForkDmg(app: string, update: ForkRelease & { downloadedFile: string }) {
   if (!app.endsWith(".app") || app.startsWith("/Volumes/") || app.includes("/AppTranslocation/"))
     throw new Error("Move T3 Code to a writable Applications folder before updating.");
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(update.downloadedFile)) hash.update(chunk);
-  if (`sha256:${hash.digest("hex")}` !== update.digest) throw new Error("The downloaded DMG changed.");
+  if (`sha256:${hash.digest("hex")}` !== update.digest)
+    throw new Error("The downloaded DMG changed.");
   const stage = await mkdtemp(join(dirname(app), ".t3-fork-install-"));
   const mount = join(stage, "image");
   const next = join(stage, "new.app");
   let mounted = false;
   try {
-    await exec("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-mountpoint", mount, update.downloadedFile]);
+    await exec("/usr/bin/hdiutil", [
+      "attach",
+      "-readonly",
+      "-nobrowse",
+      "-mountpoint",
+      mount,
+      update.downloadedFile,
+    ]);
     mounted = true;
     try {
       await exec("/usr/bin/ditto", [join(mount, bundleName), next]);
@@ -159,14 +184,23 @@ export async function stageForkDmg(
       await exec("/usr/bin/hdiutil", ["detach", mount, "-force"]);
       mounted = false;
     }
-    const value = async (key: string) => (await exec("/usr/bin/plutil", [
-      "-extract", key, "raw", join(next, "Contents/Info.plist"),
-    ])).stdout.trim();
+    const value = async (key: string) =>
+      (
+        await exec("/usr/bin/plutil", ["-extract", key, "raw", join(next, "Contents/Info.plist")])
+      ).stdout.trim();
     const executable = await value("CFBundleExecutable");
-    if (await value("CFBundleIdentifier") !== "com.t3tools.t3code" ||
-        await value("CFBundleShortVersionString") !== update.version ||
-        !executable || basename(executable) !== executable) throw new Error("Unexpected T3 Code bundle.");
-    await exec("/usr/bin/lipo", [join(next, "Contents/MacOS", executable), "-verify_arch", "arm64"]);
+    if (
+      (await value("CFBundleIdentifier")) !== "com.t3tools.t3code" ||
+      (await value("CFBundleShortVersionString")) !== update.version ||
+      !executable ||
+      basename(executable) !== executable
+    )
+      throw new Error("Unexpected T3 Code bundle.");
+    await exec("/usr/bin/lipo", [
+      join(next, "Contents/MacOS", executable),
+      "-verify_arch",
+      "arm64",
+    ]);
     return stage;
   } catch (error) {
     if (!mounted) await rm(stage, { recursive: true, force: true });
@@ -174,12 +208,22 @@ export async function stageForkDmg(
   }
 }
 
-export async function installForkDmg(resources: string, update: Awaited<ReturnType<typeof downloadForkDmg>>) {
+export async function installForkDmg(
+  resources: string,
+  update: Awaited<ReturnType<typeof downloadForkDmg>>,
+) {
   const app = resolve(resources, "../..");
   const stage = await stageForkDmg(app, update);
-  const helper = spawn("/bin/bash", ["-c", replaceAfterExit, "t3-update", String(process.pid), app, stage, "/usr/bin/open"], {
-    cwd: "/", detached: true, stdio: "ignore", env: { PATH: "/usr/bin:/bin" },
-  });
+  const helper = spawn(
+    "/bin/bash",
+    ["-c", replaceAfterExit, "t3-update", String(process.pid), app, stage, "/usr/bin/open"],
+    {
+      cwd: "/",
+      detached: true,
+      stdio: "ignore",
+      env: { PATH: "/usr/bin:/bin" },
+    },
+  );
   await once(helper, "spawn");
   helper.unref();
 }
