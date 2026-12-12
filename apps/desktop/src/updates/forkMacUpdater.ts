@@ -1,9 +1,7 @@
 import { EventEmitter } from "node:events";
-import { rm } from "node:fs/promises";
-import { dirname } from "node:path";
 import * as Effect from "effect/Effect";
 import * as Updater from "../electron/ElectronUpdater.ts";
-import { checkForkRelease, downloadForkDmg, installForkDmg } from "./forkMac.ts";
+import { cleanForkDownload, checkForkRelease, downloadForkDmg, installForkDmg } from "./forkMac.ts";
 
 // Adapt GitHub DMGs to the existing poller, progress UI and controlled backend shutdown.
 export function forkMacUpdater(
@@ -15,8 +13,6 @@ export function forkMacUpdater(
   let offer: Awaited<ReturnType<typeof checkForkRelease>>;
   let download: Awaited<ReturnType<typeof downloadForkDmg>> | undefined;
   const channel = "latest";
-  const clean = async (item: NonNullable<typeof download>) =>
-    rm(dirname(item.downloadedFile), { recursive: true, force: true }).catch(() => undefined);
   return {
     ...base,
     on: (name, listener) => {
@@ -26,7 +22,7 @@ export function forkMacUpdater(
         () =>
           Effect.promise(async () => {
             events.off(name, notify);
-            if (name === "update-downloaded" && download) await clean(download);
+            if (name === "update-downloaded" && download) await cleanForkDownload(download);
           }),
       ).pipe(Effect.asVoid);
     },
@@ -47,7 +43,7 @@ export function forkMacUpdater(
           events.emit("download-progress", { percent }),
         );
         events.emit("update-downloaded", download);
-        if (previous) await clean(previous);
+        if (previous) await cleanForkDownload(previous);
       },
       catch: (cause) => new Updater.ElectronUpdaterDownloadUpdateError({ channel, cause }),
     }),
@@ -59,7 +55,7 @@ export function forkMacUpdater(
           }
           const electron = await import("electron");
           await installForkDmg(resources, download);
-          await clean(download);
+          await cleanForkDownload(download);
           electron.autoUpdater.emit("before-quit-for-update");
           electron.app.quit();
         },

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Native macOS disk images and detached installation after Electron exits.
+// @effect-diagnostics nodeBuiltinImport:off globalFetch:off -- Stream the DMG with a native AbortSignal and stage it outside the Effect runtime.
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
@@ -206,6 +206,10 @@ export async function stageForkDmg(app: string, update: ForkRelease & { download
     if (!mounted) await rm(stage, { recursive: true, force: true });
     throw error;
   }
+}
+
+export async function cleanForkDownload(item: Awaited<ReturnType<typeof downloadForkDmg>>) {
+  await rm(dirname(item.downloadedFile), { recursive: true, force: true }).catch(() => undefined);
 }
 
 export async function installForkDmg(
