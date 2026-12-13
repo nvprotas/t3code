@@ -119,12 +119,24 @@ jobs:
         working-directory: packages/ssh
         run: vp test run --config ../../vite.config.ts --dir .
 
-      - name: Test mobile SSH and local notifications
+      - name: Test mobile SSH, privacy, updates and local notifications
         if: ${{ !cancelled() }}
         working-directory: apps/mobile
         run: |
           set -o pipefail
-          vp test run --config vite.config.ts src/connection/ssh src/features/connection src/features/agent-awareness/localThreadNotifications.test.ts src/features/threads/threadListV2.test.ts src/features/layout/workspace/navigation-tab-order.test.ts src/features/layout/workspace/workspace-tabs-state.test.ts 2>&1 | tee "$RUNNER_TEMP/mobile-ssh-tests.log"
+          vp test run --config vite.config.ts \
+            app.config.test.ts \
+            src/features/observability/tracing.test.ts \
+            src/features/updates/app-updates.test.ts \
+            src/features/agent-awareness/remoteRegistration.test.ts \
+            src/features/cloud/linkEnvironment.test.ts \
+            src/connection/ssh \
+            src/features/connection \
+            src/features/agent-awareness/localThreadNotifications.test.ts \
+            src/features/threads/threadListV2.test.ts \
+            src/features/layout/workspace/navigation-tab-order.test.ts \
+            src/features/layout/workspace/workspace-tabs-state.test.ts \
+            2>&1 | tee "$RUNNER_TEMP/mobile-ssh-tests.log"
 
       - name: Upload mobile test diagnostics
         if: ${{ !cancelled() }}
@@ -259,6 +271,13 @@ jobs:
           mkdir -p ../build-output
           cp app/build/outputs/apk/release/app-release.apk ../build-output/t3code-ssh.apk
           exit "$status"
+
+      - name: Verify the packaged APK has no Expo update or diagnostics destination
+        run: |
+          set -euo pipefail
+          unzip -p apps/mobile/build-output/t3code-ssh.apk assets/app.config |
+            jq -e '.updates.enabled == false and .updates.checkAutomatically == "NEVER"
+              and .updates.url == null and .extra.observability == null and .extra.eas.observe == null'
 
       - name: Upload Gradle profile
         if: ${{ !cancelled() }}

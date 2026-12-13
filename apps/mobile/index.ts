@@ -10,10 +10,8 @@ async function loadApp(): Promise<ComponentType> {
   try {
     require("./src/features/development/render-counter-entry");
     require("./src/features/development/behavior-probe-entry");
-    // Crash reporting loads preferences, which can load GT and capture Hermes's Intl constructors.
     require("./src/i18n/intl-polyfills");
     require("./src/features/files/text-decoder-polyfill");
-    require("./src/features/observability/observe");
     installGlobalErrorCapture();
     const { waitForEarlyStartup } = require("./src/startup") as typeof import("./src/startup");
     const { sshNative } =

@@ -1,29 +1,22 @@
 # Product usage data and diagnostics
 
-T3 Code sends lightweight product usage events and relay connection traces to keep the app reliable and fast. Prompts, responses, file contents, and credentials are never included (unless you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
+This fork ships with product analytics and T3 Connect diagnostics off. No PostHog or Axiom receiver is bundled. Local logs and resource monitoring remain available. On Apple Silicon Macs, the Stable channel checks this fork’s GitHub releases for updates.
 
-## Product usage events
+The mobile app does not include Expo Observe or fetch over-the-air updates from Expo. Install the signed APK from the [fork releases](https://github.com/nvprotas/t3code/releases) to update Android. Update each remote server separately. A new client cannot change an older server’s telemetry settings.
 
-The server sends usage events to `ingest.t3.codes` under a hashed random install ID (plus a hashed T3 Connect account ID when signed in, and random client device IDs). Events contain provider, catalog model name (non-catalog models report as custom), reasoning effort, permission mode, turn/request outcome, duration, release channel, and token counts.
+## Product analytics and relay diagnostics
 
-## Disable telemetry
+Servers send no product events by default. An operator must explicitly set `T3CODE_TELEMETRY_ENABLED=true`, `T3CODE_TELEMETRY_HOST` and `T3CODE_TELEMETRY_KEY` to enable delivery. Events can include a hashed install ID, linked T3 Connect account hash, provider, model, outcomes, timings and token counts. Fork clients omit device and account hashes from connection URLs.
 
-- **Server / CLI**: Set `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` before starting (`DO_NOT_TRACK=1` takes precedence). CI environments (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, `JENKINS_URL`) disable telemetry by default unless `T3CODE_TELEMETRY_ENABLED=true`.
-- **Desktop app**: Export `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` in your shell profile (macOS/Linux) or user environment variables (Windows) and restart.
-- **Managed policy**: Administrators can set `"telemetry": false` in [managed policy](./managed-policy.md#other-capabilities) for servers and desktop apps.
-- **Mobile app**: Toggle **Send crash reports** and **Send connection traces** separately in **Settings → About T3 Code → Diagnostics**.
-
-## Relay connection diagnostics
-
-T3 Connect sends connection timings, request paths, environment/thread IDs, and error types (no addresses, logs, or stack frames) to Axiom. Disabled by the server telemetry opt-outs above or by `T3CODE_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED`.
+Server relay tracing requires the same opt-in plus a separately configured tracing endpoint, dataset and token. `DO_NOT_TRACK=1` or a [managed policy](./managed-policy.md#other-capabilities) with `"telemetry": false` blocks both forms of delivery. Your own OpenTelemetry receiver is configured separately.
 
 ## Agent feedback
 
-Optional tool for agents to report T3 Code bugs or missing capabilities. Configure in **Settings → Labs → Agent feedback**:
+Agent feedback uses the product analytics connection. Without a configured collector, feedback stays local. If an operator enables delivery, **Settings → Labs → Agent feedback** controls what agents can submit.
 
-- **Off** (default): Feedback tools and `t3 feedback` are disabled.
-- **When I ask**: Agents submit a report only when you ask, shown as an interactive approval card before anything leaves your machine.
-- **Automatic**: Also sends minimal automated reports (problem kind + tool/command name only—no text or conversation) when an agent hits a T3 tool failure; enables `t3 feedback` CLI reporting (up to 10/hour).
+- **Off** disables feedback tools and CLI reporting. This is the default.
+- **When I ask** shows a report for your approval before sending.
+- **Automatic** also sends minimal failure reports with the problem kind and tool or command name. It enables CLI reporting up to ten times an hour.
 
 Approval cards show exact payloads (expected/actual/workaround, turn outline with no text, and optional **Include the conversation** up to 16 KB). File paths, usernames, hostnames, git remotes, and secret-like strings are scrubbed before saving, and reports use one-off random IDs. Inspect local reports with `t3 feedback list [--json]`.
 

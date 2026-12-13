@@ -57,7 +57,7 @@ jobs:
           sha256sum *.tar.gz *.dmg *.apk > SHA256SUMS
           gh release create "v$version" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false --title "T3 Code $version" \
-            --notes "Based on T3 Code v${version%-fork.*}. Includes GitVerse, It's a Plan, Android SSH, local notifications and activity sorting. Apple Silicon Macs on v0.1.15-fork.4 or newer can update on the Stable channel. The DMG, signed APK and SSH server archives share the same fork version."
+            --notes "Based on T3 Code v${version%-fork.*}. Product analytics and relay diagnostics are off by default. Mobile builds no longer include Expo Observe or download OTA updates. Install the signed APK and update each SSH server to apply the changes. Local logs, resource monitoring, GitVerse, It's a Plan and local notifications remain available. Apple Silicon Macs on v0.1.15-fork.4 or newer can update on the Stable channel. The DMG, signed APK and SSH server archives share the same fork version."
           gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets \
             --jq '.assets[] | [(.digest | sub("^sha256:"; "")), .name] | join("  ")' > "$RUNNER_TEMP/published.sha256"
           test "$(wc -l < "$RUNNER_TEMP/published.sha256")" -eq 6

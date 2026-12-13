@@ -6,7 +6,14 @@ import assetLinks from "../web/public/.well-known/assetlinks.json";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
+  loadRepoEnv: () => ({
+    APP_VARIANT: process.env.APP_VARIANT,
+    T3CODE_MOBILE_UPDATES_ENABLED: "1",
+    T3CODE_RELAY_URL: "https://relay.example.test",
+    EXPO_PUBLIC_OTLP_TRACES_URL: "https://telemetry.example.test",
+    EXPO_PUBLIC_OTLP_TRACES_DATASET: "test",
+    EXPO_PUBLIC_OTLP_TRACES_TOKEN: "test",
+  }),
 }));
 
 afterEach(() => {
@@ -43,3 +50,16 @@ it.each([
   ]);
   expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
 });
+
+it.each(["development", "preview", "production"])(
+  "keeps Expo updates and external diagnostics off for APP_VARIANT=%j",
+  async (variant) => {
+    const config = await loadConfig(variant);
+    expect(config.updates?.enabled).toBe(false);
+    expect(config.updates?.checkAutomatically).toBe("NEVER");
+    expect(config.updates?.url).toBeUndefined();
+    expect(config.extra?.observability).toBeUndefined();
+    expect(config.extra?.eas?.observe).toBeUndefined();
+    expect(config.extra?.relay?.url).toBe("https://relay.example.test");
+  },
+);

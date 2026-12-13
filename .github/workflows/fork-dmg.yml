@@ -29,6 +29,16 @@ jobs:
       - name: Test desktop updates
         working-directory: apps/desktop
         run: vp test run src/updates/forkMac.test.ts src/updates/DesktopUpdates.test.ts
+      - name: Test telemetry defaults and connection privacy
+        run: |
+          vp test run \
+            apps/server/src/telemetry/AnalyticsService.test.ts \
+            apps/server/src/cloud/relayTracing.test.ts \
+            packages/shared/src/otelEnvironment.test.ts \
+            packages/client-runtime/src/authorization/remote.test.ts \
+            packages/client-runtime/src/connection/resolver.test.ts
+          cd apps/desktop
+          vp test run src/ipc/methods/window.test.ts -t installRelayTelemetryEnabled
   dmg:
     if: github.repository == 'nvprotas/t3code' && !startsWith(github.ref_name, 'feat/')
     # Re-running failed jobs switches ARM64 pools without rebuilding other assets.

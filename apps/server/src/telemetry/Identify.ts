@@ -146,7 +146,7 @@ export const getTelemetryIdentity = upsertAnonymousId.pipe(
 
 /**
  * The owner the server can read without a client: the linked T3 Connect
- * account. Clients add `connect` and `device` owners when they connect.
+ * account. Older clients may also supply hashed owners when they connect.
  */
 export const getServerOwners = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;

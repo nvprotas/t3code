@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { EnvironmentAuthInvalidError } from "@t3tools/contracts";
-import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import {
   bootstrapRemoteBearerSession,
   exchangeRemoteDpopAccessToken,
@@ -262,7 +261,7 @@ describe("remote environment authorization", () => {
     }),
   );
 
-  it.effect("names the signed-in Connect account and this device by hash only", () =>
+  it.effect("omits analytics identifiers and device details for a signed-in Connect account", () =>
     Effect.gen(function* () {
       const fetch = recordedFetch(
         Response.json({ ticket: "ws-ticket", expiresAt: "2026-05-01T12:05:00.000Z" }),
@@ -273,6 +272,14 @@ describe("remote environment authorization", () => {
           wsBaseUrl: "wss://remote.example.com/",
           httpBaseUrl: "https://remote.example.com/",
           bearerToken: "bearer-token",
+          clientMetadata: {
+            surface: "mobile",
+            deviceType: "mobile",
+            os: "Android",
+            osMajorVersion: 15,
+            deviceModel: "Example Phone",
+            appVersion: "1.2.3",
+          },
         }).pipe(
           provideRemoteHttp(fetch.fetchFn),
           Effect.provideService(
@@ -282,16 +289,14 @@ describe("remote environment authorization", () => {
               clerkToken: Effect.succeed("clerk-token"),
             }),
           ),
-          Effect.provideService(ClientCapabilities.AnalyticsDevice, {
-            id: Effect.succeedSome("device-1"),
-          }),
         ),
       );
 
-      expect(url.searchParams.get("clientOwner")).toBe(hashTelemetryId("user_connect"));
-      expect(url.searchParams.get("clientDevice")).toBe(hashTelemetryId("device-1"));
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        wsTicket: "ws-ticket",
+        clientSurface: "mobile",
+      });
       expect(url.toString()).not.toContain("user_connect");
-      expect(url.toString()).not.toContain("device-1");
     }),
   );
 });
