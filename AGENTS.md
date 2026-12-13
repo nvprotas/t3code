@@ -4,6 +4,12 @@ T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provid
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
 
+## Fork development on this Mac VM
+
+**Do not build anything or run heavy tests on this machine.** Use GitHub Actions for builds and resource-intensive checks. Keep local verification lightweight, such as `git diff --check` or a focused test with existing dependencies.
+
+This rule overrides the setup and verification defaults below. Skip automatic `vp i` and local `vp run check:changed`, including before a push. Never push to `release/v*-fork.*` just to run CI, because that publishes a release.
+
 ## What makes T3 Code special?
 
 We have over 500,000 users who love T3 Code. It's important we maintain the things they love as we continue to iterate on the product. Here's a brief list of the things we can never compromise on.
