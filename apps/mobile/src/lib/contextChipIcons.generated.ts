@@ -40,6 +40,10 @@ export const PROVIDER_CHIP_ICONS: Readonly<
     source: require("../../assets/context-chip-icons/provider-cursor.png"),
     tintsIcon: true,
   },
+  deepseek: {
+    source: require("../../assets/context-chip-icons/provider-deepseek.png"),
+    tintsIcon: true,
+  },
   fx: {
     source: require("../../assets/context-chip-icons/provider-fx.png"),
     tintsIcon: true,
