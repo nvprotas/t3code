@@ -42,7 +42,7 @@ jobs:
   dmg:
     if: github.repository == 'nvprotas/t3code' && !startsWith(github.ref_name, 'feat/')
     # Re-running failed jobs switches ARM64 pools without rebuilding other assets.
-    runs-on: ${{ github.run_attempt == 1 && 'xcode-27' || 'macos-26' }}
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       NODE_OPTIONS: --max-old-space-size=6144
