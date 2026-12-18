@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -40,6 +41,14 @@ import {
 } from "./sdk.ts";
 import { contextWindow, makeTurn, nativeRef } from "./turn.ts";
 
+export const resolveSession = Effect.fn("DeepSeek.resolveSession")(function* (
+  previous: Pick<OrchestrationV2ProviderThread, "nativeThreadRef"> | undefined,
+  initialNativeThreadId?: string,
+) {
+  const existing = previous ? previous.nativeThreadRef?.nativeId : initialNativeThreadId;
+  return { sessionId: existing ?? (yield* randomUuidV4), resume: !!existing };
+});
+
 function permissionMode(mode: RuntimeMode) {
   switch (mode) {
     case "full-access":
@@ -50,6 +59,8 @@ function permissionMode(mode: RuntimeMode) {
       return "read-only";
   }
 }
+
+const encodeSessionKey = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 type TurnInput = ProviderAdapter.ProviderAdapterV2TurnInput;
 type Policy = ProviderAdapter.ProviderAdapterV2RuntimePolicy;
@@ -143,8 +154,10 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
   return ProviderAdapter.ProviderAdapterV2.of({
     driver,
     instanceId,
-    getCapabilities: () => Effect.succeed(capabilities),
-    planSelectionTransition: () => Effect.succeed({ type: "restart_session" as const }),
+    getCapabilities: Effect.fn("DeepSeek.getCapabilities")(() => Effect.succeed(capabilities)),
+    planSelectionTransition: Effect.fn("DeepSeek.planSelectionTransition")(() =>
+      Effect.succeed({ type: "restart_session" as const }),
+    ),
     openSession: Effect.fn("DeepSeek.openSession")(function* (
       input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
     ) {
@@ -198,7 +211,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
         if (active) return yield* protocolError("DeepSeek already has a running turn");
         const mcp = yield* mcpSessions.read(threadId);
         const mode = permissionMode(policy.runtimeMode);
-        const key = JSON.stringify([
+        const key = encodeSessionKey([
           modelRoute(modelSelection),
           mode,
           mcp?.tools?.fingerprint,
@@ -235,9 +248,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
           Effect.catchTags({
             TimeoutError: () => Effect.fail(protocolError("DeepSeek session startup timed out")),
           }),
-          Effect.onExit((exit) =>
-            Exit.isFailure(exit) ? Scope.close(childScope, exit) : Effect.void,
-          ),
+          Effect.onError((cause) => Scope.close(childScope, Exit.failCause(cause))),
         );
       });
       const register = Effect.fn("DeepSeek.register")(function* (
@@ -260,15 +271,11 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
             previous.nativeThreadRef.nativeId === attached.nativeThreadRef?.nativeId)
         )
           return attached;
-        const existing = previous
-          ? previous.nativeThreadRef?.nativeId
-          : args.forceNewNativeThread
-            ? undefined
-            : input.initialNativeThreadId;
-        if (previous && !existing && previous.lastRunOrdinal !== null)
-          return yield* protocolError("DeepSeek thread has no saved session id");
-        const sessionId = existing ?? (yield* randomUuidV4);
-        yield* connect(sessionId, !!existing, args.modelSelection, args.runtimePolicy);
+        const { sessionId, resume } = yield* resolveSession(
+          previous,
+          args.forceNewNativeThread ? undefined : input.initialNativeThreadId,
+        );
+        yield* connect(sessionId, resume, args.modelSelection, args.runtimePolicy);
         const time = yield* DateTime.now;
         attached = previous
           ? {
