@@ -26,12 +26,14 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { ConnectionFormField } from "./ConnectionFormField";
-import { sshConnectionDraft } from "./sshConnectionDraft";
-import { currentSshTargets } from "./sshCredentialsCleanup";
+import { makeSshConnectionDraft } from "./sshConnectionDraft";
+import { cleanupSshAttempt, cleanupUnusedSshKey, currentSshTargets } from "./sshCredentialsCleanup";
 import { parseSshTarget } from "./sshTarget";
 import { SshKeyPicker } from "./SshKeyPicker";
 import { sshDiagnosticsText, sshNativeErrorCode } from "../../connection/ssh/diagnostics";
 import { useConnectionController } from "./useConnectionController";
+
+const sshConnectionDraft = makeSshConnectionDraft(cleanupUnusedSshKey, cleanupSshAttempt);
 
 function sshErrorMessage(error: unknown, m: MessageResolver): string {
   if (sshNativeErrorCode(error) === "SSH_KEY_INVALID") {

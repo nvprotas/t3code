@@ -7,14 +7,10 @@ import {
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AtomRegistry } from "effect/reactivity";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { sshConnectionDraft } from "./sshConnectionDraft";
-import { cleanupUnusedSshKey } from "./sshCredentialsCleanup";
+import { makeSshConnectionDraft } from "./sshConnectionDraft";
 import { isSshKeyReferenced, parseSshTarget, savedSshTargets } from "./sshTarget";
-
-vi.mock("../../connection/ssh/credentials", () => ({}));
-vi.mock("./sshCredentialsCleanup", () => ({ cleanupUnusedSshKey: vi.fn(async () => {}) }));
 
 it("retains a generated key across tab changes and releases it once on discard", async () => {
   const tasks: Array<() => void> = [];
@@ -24,6 +20,15 @@ it("retains a generated key across tab changes and releases it once on discard",
       return () => undefined;
     },
   });
+  const removed: string[] = [];
+  const sshConnectionDraft = makeSshConnectionDraft(
+    async (keyRef) => {
+      removed.push(keyRef);
+    },
+    async () => {
+      throw new Error("No connection was attempted");
+    },
+  );
   const form = sshConnectionDraft(undefined);
   const key = { keyRef: "local", publicKey: "ssh-ed25519 public", encrypted: false };
   const input = { host: "alice@server", port: "2222", key, useBastion: true, bastionKey: key };
@@ -36,9 +41,9 @@ it("retains a generated key across tab changes and releases it once on discard",
     const close = registry.mount(reopened);
     expect(registry.get(reopened).fields).toMatchObject(input);
     expect(registry.get(sshConnectionDraft(EnvironmentId.make("other"))).fields.key).toBeNull();
-    expect(cleanupUnusedSshKey).not.toHaveBeenCalled();
+    expect(removed).toEqual([]);
     await registry.get(reopened).clear();
-    expect(cleanupUnusedSshKey).toHaveBeenCalledExactlyOnceWith(key.keyRef);
+    expect(removed).toEqual([key.keyRef]);
     expect(registry.get(reopened).fields.host).toBe("");
     close();
   } finally {

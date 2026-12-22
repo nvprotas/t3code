@@ -23,6 +23,15 @@ export async function cleanupUnusedSshKey(keyRef: string): Promise<void> {
   }
 }
 
+export async function cleanupSshAttempt(target: DesktopSshEnvironmentTarget, keyRef: string) {
+  try {
+    if (currentSshTargets().some((saved) => sshTargetKey(saved) === sshTargetKey(target))) return;
+    if ((await readSshCredentials(target))?.keyRef === keyRef) await deleteSshCredentials(target);
+  } catch {
+    // Cleanup of a failed attempt must not undo registration.
+  }
+}
+
 /** Cleanup must never turn a successful catalog removal into a failure. */
 export async function cleanupSshCredentials(
   target: DesktopSshEnvironmentTarget,

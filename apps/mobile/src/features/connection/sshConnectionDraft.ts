@@ -2,10 +2,8 @@ import { sshTargetKey } from "@t3tools/client-runtime/connection";
 import type { DesktopSshEnvironmentTarget, EnvironmentId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
-import { deleteSshCredentials, readSshCredentials } from "../../connection/ssh/credentials";
 import type { SavedSshProfile } from "../../connection/ssh/profileStore";
 import type { SshKeyInfo } from "../../connection/ssh/native";
-import { cleanupUnusedSshKey, currentSshTargets } from "./sshCredentialsCleanup";
 
 const empty = {
   host: "",
@@ -41,8 +39,11 @@ function fromProfile({ label, target, key, bastionKey }: SavedSshProfile) {
 
 // Android removes the settings page on a tab switch. Keep key handles with the draft
 // while the user takes the public key to a chat, without persisting form data.
-export const sshConnectionDraft = Atom.family(
-  (scope: EnvironmentId | SavedSshProfile | undefined) =>
+export function makeSshConnectionDraft(
+  cleanupUnusedSshKey: (keyRef: string) => Promise<void>,
+  cleanupSshAttempt: (target: DesktopSshEnvironmentTarget, keyRef: string) => Promise<void>,
+) {
+  return Atom.family((scope: EnvironmentId | SavedSshProfile | undefined) =>
     Atom.make((get) => {
       const original = typeof scope === "object" ? scope : undefined;
       let fields = original ? fromProfile(original) : empty;
@@ -63,14 +64,8 @@ export const sshConnectionDraft = Atom.family(
         const { key, bastionKey } = fields;
         // Registration owns the selected keys even before the catalog atom catches up.
         if (connected && saved) targets.delete(sshTargetKey(saved));
-        for (const [id, target] of targets) {
-          try {
-            if (currentSshTargets().some((entry) => sshTargetKey(entry) === id)) continue;
-            const credentials = await readSshCredentials(target);
-            if (key && credentials?.keyRef === key.keyRef) await deleteSshCredentials(target);
-          } catch {
-            // Failure to remove an earlier attempt must not undo registration.
-          }
+        if (key) {
+          for (const target of targets.values()) await cleanupSshAttempt(target, key.keyRef);
         }
         targets.clear();
         if (!saved && key) await cleanupUnusedSshKey(key.keyRef);
@@ -99,4 +94,5 @@ export const sshConnectionDraft = Atom.family(
       });
       return snapshot();
     }).pipe(Atom.setIdleTTL(30 * 60_000), Atom.withLabel("ssh-connection-draft")),
-);
+  );
+}

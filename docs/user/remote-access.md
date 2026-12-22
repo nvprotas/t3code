@@ -80,8 +80,15 @@ for example with `npx t3` or `t3 service install`.
 Open **Settings → Connections → Add environment → Connect over SSH** and enter
 the host, port, and username. Choose an SSH key: generate one on the phone and
 add the shown public key to `~/.ssh/authorized_keys` on the server, or import or
-paste an existing private key. Only key authentication is supported. Keys are
-encrypted on the device and are removed together with the connection.
+paste an existing private key. Only key authentication is supported.
+
+You can switch to a chat to ask an agent to install the public key. Reopen
+the SSH form within 30 minutes to resume with the same key while the app stays
+open. To finish later, choose **Save without connecting**. The profile stays on
+this device across restarts. Open it under **Saved SSH profiles** and choose
+**Connect** when the server is ready. A successful connection replaces the
+profile with a saved SSH route. Removing a profile or route deletes its unused
+keys from the device. Private keys stay encrypted on the device.
 
 To connect through a bastion, choose **Use bastion** and enter its SSH address,
 username, and key. The target address is reached from the bastion; for a reverse
