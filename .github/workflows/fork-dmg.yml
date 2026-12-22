@@ -41,7 +41,7 @@ jobs:
           vp test run src/ipc/methods/window.test.ts -t installRelayTelemetryEnabled
   dmg:
     if: github.repository == 'nvprotas/t3code' && !startsWith(github.ref_name, 'feat/')
-    runs-on: macos-15
+    runs-on: ${{ github.run_attempt == 1 && 'macos-26' || 'macos-15' }}
     timeout-minutes: 60
     env:
       NODE_OPTIONS: --max-old-space-size=6144
