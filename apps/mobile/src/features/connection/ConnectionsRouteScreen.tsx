@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+import { SavedSshProfiles } from "./SavedSshProfiles";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { LinkedEnvironmentsSection } from "./LinkedEnvironmentsSection";
@@ -71,6 +72,11 @@ export function ConnectionsRouteScreen() {
         }}
       >
         <View collapsable={false} className="gap-5">
+          <SavedSshProfiles
+            onOpen={(sshProfileId) =>
+              navigation.navigate("ConnectionsNew", { mode: "ssh", sshProfileId })
+            }
+          />
           {pinnedEnvironments.length > 0 ? (
             <View collapsable={false} className="gap-3">
               <View className="px-1">

@@ -15472,5 +15472,13 @@
   "85fc10e7fff2e5bd": "When a thread finishes, fails, or needs input. Works while the app stays connected; this build has no T3 Connect push.",
   "daad8d4ca30fd379": "Show Working, requests for input, and completed runs beside the clock.",
   "7bf3c4f971033a2c": "Android Live Update settings",
-  "3bd506bdbaf04e6e": "Open Android Settings, select T3 Code, then enable Live Updates in Notifications."
+  "3bd506bdbaf04e6e": "Open Android Settings, select T3 Code, then enable Live Updates in Notifications.",
+  "ff9cd3910e66353b": "Сохранённые профили SSH",
+  "a86edf146742843e": "Ещё не подключались",
+  "4e8c4bd8f641287e": "Сохранить без подключения",
+  "a7b2c1f9ba927751": "Удалить профиль SSH",
+  "f8da09816621a4cf": "Удалить профиль SSH?",
+  "0c5fdaa18d3086e1": "С устройства будут удалены профиль и его неиспользуемые ключи.",
+  "1cc9f25d9873ee36": "Не удалось загрузить профили SSH.",
+  "4b30653f05d5d001": "Не удалось обновить профили SSH."
 }

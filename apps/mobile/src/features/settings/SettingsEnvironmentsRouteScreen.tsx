@@ -13,6 +13,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 
 import { SettingsScreen } from "./components/SettingsScreen";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
+import { SavedSshProfiles } from "../connection/SavedSshProfiles";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
 import { splitEnvironmentSections } from "../connection/environmentSections";
@@ -144,6 +145,11 @@ export function SettingsEnvironmentsRouteScreen() {
           ) : undefined
         }
       >
+        <SavedSshProfiles
+          onOpen={(sshProfileId) =>
+            navigation.navigate("SettingsEnvironmentNew", { mode: "ssh", sshProfileId })
+          }
+        />
         {pinnedEnvironments.length > 0 ? (
           <View collapsable={false} className="mb-5 gap-3">
             <View className="px-1">

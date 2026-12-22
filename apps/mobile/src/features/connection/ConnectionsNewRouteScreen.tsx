@@ -39,6 +39,7 @@ import {
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { splitEnvironmentSections } from "./environmentSections";
 import { isSshSupported } from "../../connection/ssh/native";
+import { SavedSshProfiles } from "./SavedSshProfiles";
 import { SshConnectionForm } from "./SshConnectionForm";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
@@ -46,6 +47,7 @@ import { openAccount } from "../layout/account-presentation";
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
+  readonly sshProfileId?: string;
   readonly pairingUrl?: string;
   readonly autoConnect?: string;
   readonly routeFor?: EnvironmentId;
@@ -63,7 +65,13 @@ export function ConnectionsNewRouteScreen({
   const linked = known !== null && known.environmentId === params.linked ? known : null;
   const routeFor = params.routeFor ?? linked?.environmentId;
   if (params.mode === "ssh") {
-    return <SshConnectionForm expectedEnvironmentId={routeFor} />;
+    return (
+      <SshConnectionForm
+        key={params.sshProfileId ?? routeFor ?? "new"}
+        expectedEnvironmentId={routeFor}
+        profileId={params.sshProfileId}
+      />
+    );
   }
   const Form = hasCloudPublicConfig() && params.mode !== "direct" ? CloudPairingForm : PairingForm;
   // A new prefill link replaces whatever the form held.
@@ -335,6 +343,13 @@ function PairingForm({
 
           {account === "signed-in" ? <T3ConnectSection /> : null}
           {!signInFirst ? signIn : null}
+          {!routeFor && !routePairingUrl ? (
+            <SavedSshProfiles
+              onOpen={(sshProfileId) =>
+                navigation.dispatch(CommonActions.setParams({ mode: "ssh", sshProfileId }))
+              }
+            />
+          ) : null}
           {isSshSupported() ? (
             <Button
               label={gt`Connect over SSH`}

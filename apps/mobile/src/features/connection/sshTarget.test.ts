@@ -6,9 +6,45 @@ import {
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import { describe, expect, it } from "vite-plus/test";
+import { AtomRegistry } from "effect/reactivity";
+import { describe, expect, it, vi } from "vite-plus/test";
 
+import { sshConnectionDraft } from "./sshConnectionDraft";
+import { cleanupUnusedSshKey } from "./sshCredentialsCleanup";
 import { isSshKeyReferenced, parseSshTarget, savedSshTargets } from "./sshTarget";
+
+vi.mock("../../connection/ssh/credentials", () => ({}));
+vi.mock("./sshCredentialsCleanup", () => ({ cleanupUnusedSshKey: vi.fn(async () => {}) }));
+
+it("retains a generated key across tab changes and releases it once on discard", async () => {
+  const tasks: Array<() => void> = [];
+  const registry = AtomRegistry.make({
+    scheduleTask: (task) => {
+      tasks.push(task);
+      return () => undefined;
+    },
+  });
+  const form = sshConnectionDraft(undefined);
+  const key = { keyRef: "local", publicKey: "ssh-ed25519 public", encrypted: false };
+  const input = { host: "alice@server", port: "2222", key, useBastion: true, bastionKey: key };
+  try {
+    const leave = registry.mount(form);
+    registry.get(form).update(input);
+    leave();
+    tasks.splice(0).forEach((task) => task());
+    const reopened = sshConnectionDraft(undefined);
+    const close = registry.mount(reopened);
+    expect(registry.get(reopened).fields).toMatchObject(input);
+    expect(registry.get(sshConnectionDraft(EnvironmentId.make("other"))).fields.key).toBeNull();
+    expect(cleanupUnusedSshKey).not.toHaveBeenCalled();
+    await registry.get(reopened).clear();
+    expect(cleanupUnusedSshKey).toHaveBeenCalledExactlyOnceWith(key.keyRef);
+    expect(registry.get(reopened).fields.host).toBe("");
+    close();
+  } finally {
+    registry.dispose();
+  }
+});
 
 describe("parseSshTarget", () => {
   it("normalizes separate fields and the default port", () => {
