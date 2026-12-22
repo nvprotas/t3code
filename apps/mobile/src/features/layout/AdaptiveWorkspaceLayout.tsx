@@ -78,7 +78,6 @@ import {
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { isPageTab } from "./workspace/navigation-tab-order";
 import { useEnabledNavigationTabs } from "./workspace/navigation-tabs";
 import { floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
 import {
@@ -133,8 +132,12 @@ import {
   workspaceTabColumns,
   workspaceTabNavigationState,
 } from "./workspace/workspace-tab-navigation";
-import { workspaceTabOf, type WorkspaceTab } from "./workspace/workspace-tabs-state";
-import { workspaceRoutesOf } from "./workspace-overlay-routes";
+import {
+  workspaceTabOf,
+  workspaceUsesColumns,
+  type WorkspaceTab,
+} from "./workspace/workspace-tabs-state";
+import { workspaceRoutesOf, workspaceTabRoutesOf } from "./workspace-overlay-routes";
 import { SettingsWorkspaceLayout } from "../settings/SettingsWorkspaceLayout";
 import { WorkspaceThreadSidebar } from "./workspace/WorkspaceThreadSidebar";
 
@@ -289,7 +292,9 @@ function AdaptiveWorkspaceLayoutContent(
   const { width: viewportWidth, height } = nativeMetrics ?? windowDimensions;
   const pathname = props.pathname;
   const workspace = useWorkspaceTabControls();
-  const selectedTabUsesColumns = useWorkspaceTabsSelector((state) => !isPageTab(state.selectedTab));
+  const selectedTabUsesColumns = useWorkspaceTabsSelector((state) =>
+    workspaceUsesColumns(state.selectedTab),
+  );
   // Settings and Usage occupy the workspace rather than a list/detail pair.
   const androidSettingsOpen = useAndroidWorkspaceRoot()?.settingsOpen ?? false;
   const safeAreaInsets = useSafeAreaInsets();
@@ -554,37 +559,32 @@ function AdaptiveWorkspaceLayoutContent(
   };
   /**
    * The one way to open a workspace tab: replaces the workspace with the tab's list and, when the
-   * window has columns, the page it last showed, keeping any sheet on top. Without columns, iOS
-   * Chats opened from another tab returns to its chat. An overlay sidebar stays open over that
-   * page.
+   * window has columns, the page it last showed, keeping any sheet on top. An overlay sidebar
+   * stays open over that page.
    */
   const openWorkspaceTab = (
     tab: WorkspaceTab | "settings",
-    options?: { readonly columns?: boolean },
+    options?: { readonly columns?: boolean; readonly keepPages?: boolean },
   ) => {
     const state = rootStackState(navigation);
     if (!state) return;
-    const { workspace: routes, overlays } = workspaceRoutesOf(
+    const { workspace, overlays } = workspaceTabRoutesOf(
       state.routes.slice(0, state.index + 1),
+      options?.keepPages,
     );
     const next = workspaceTabNavigationState(
-      { ...state, routes },
+      { ...state, routes: workspace },
       tab,
       currentWorkspaceSelections(),
       {
         columns: workspaceTabColumns(Platform.OS, tab, options?.columns ?? layout.usesSplitView),
-        // Chats that is already selected opens on its list, like any selected tab pressed again.
-        fromAnotherTab:
-          Platform.OS === "ios" &&
-          (workspace?.isTabActive("threads") !== true ||
-            routes.some((route) => route.name === "Settings")),
         check: workspaceSelectionCheck,
         overlays,
         seedPullRequest: withKnownPullRequestSummary,
       },
     );
     if (tab === "threads") {
-      const reopened = threadReopenedByTab(routes, next.routes, currentWorkspaceSelections());
+      const reopened = threadReopenedByTab(workspace, next.routes, currentWorkspaceSelections());
       if (reopened !== "unchanged") markWorkspaceThreadReopened(reopened);
     }
     if (layout.variant === "medium") {

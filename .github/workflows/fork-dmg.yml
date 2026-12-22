@@ -36,12 +36,11 @@ jobs:
             apps/server/src/cloud/relayTracing.test.ts \
             packages/shared/src/otelEnvironment.test.ts \
             packages/client-runtime/src/authorization/remote.test.ts \
-            packages/client-runtime/src/connection/resolver.test.ts
+            packages/client-runtime/stories/ConnectionLifecycle.story.ts
           cd apps/desktop
           vp test run src/ipc/methods/window.test.ts -t installRelayTelemetryEnabled
   dmg:
     if: github.repository == 'nvprotas/t3code' && !startsWith(github.ref_name, 'feat/')
-    # Re-running failed jobs switches ARM64 pools without rebuilding other assets.
     runs-on: macos-15
     timeout-minutes: 60
     env:

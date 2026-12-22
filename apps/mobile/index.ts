@@ -12,6 +12,7 @@ async function loadApp(): Promise<ComponentType> {
     require("./src/features/development/behavior-probe-entry");
     require("./src/i18n/intl-polyfills");
     require("./src/features/files/text-decoder-polyfill");
+    require("./src/i18n/initializeI18n");
     installGlobalErrorCapture();
     const { waitForEarlyStartup } = require("./src/startup") as typeof import("./src/startup");
     const { sshNative } =

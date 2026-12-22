@@ -14,9 +14,9 @@ Server relay tracing requires the same opt-in plus a separately configured traci
 
 Agent feedback uses the product analytics connection. Without a configured collector, feedback stays local. If an operator enables delivery, **Settings → Labs → Agent feedback** controls what agents can submit.
 
-- **Off** disables feedback tools and CLI reporting. This is the default.
+- **Off** disables feedback tools and `t3 feedback`. This is the default.
 - **When I ask** shows a report for your approval before sending.
-- **Automatic** also sends minimal failure reports with the problem kind and tool or command name. It enables CLI reporting up to ten times an hour.
+- **Automatic** also lets agents report T3 Code problems on their own. These reports can include the problem kind, tool or command name, error code, provider, and model. They exclude report and conversation text. This mode enables `t3 feedback` CLI reporting (up to 10 reports per hour).
 
 Approval cards show exact payloads (expected/actual/workaround, turn outline with no text, and optional **Include the conversation** up to 16 KB). File paths, usernames, hostnames, git remotes, and secret-like strings are scrubbed before saving, and reports use one-off random IDs. Inspect local reports with `t3 feedback list [--json]`.
 

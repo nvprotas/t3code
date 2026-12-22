@@ -1,8 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 type ThreadNotificationInput = Pick<
   EnvironmentThreadShell,
@@ -69,6 +69,7 @@ const ATTENTION_TITLES: Record<AttentionStatus, string> = {
 export function evaluateThreadNotification(
   thread: ThreadNotificationInput,
   prior: ThreadNotificationMark | undefined,
+  resolve: MessageResolver = mSource,
 ): { readonly mark: ThreadNotificationMark; readonly title: string | null } {
   const status = threadStatus(thread);
   const attention = isAttention(status) ? `${thread.latestRun?.runId ?? ""}:${status}` : null;
@@ -84,7 +85,7 @@ export function evaluateThreadNotification(
     return { mark, title: ATTENTION_TITLES[status] };
   }
   if (completion !== null && (prior.completion === null || completion > prior.completion)) {
-    return { mark, title: m(msg("Thread completed")) };
+    return { mark, title: resolve(msg("Thread completed")) };
   }
   return { mark, title: null };
 }

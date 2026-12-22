@@ -26,15 +26,16 @@ export function forkMacUpdater(
           }),
       ).pipe(Effect.asVoid);
     },
-    checkForUpdates: Effect.tryPromise({
-      try: async (signal) => {
-        events.emit("checking-for-update");
-        offer = await checkForkRelease(current, signal);
-        if (offer) events.emit("update-available", offer);
-        else events.emit("update-not-available");
-      },
-      catch: (cause) => new Updater.ElectronUpdaterCheckForUpdatesError({ channel, cause }),
-    }),
+    checkForUpdates: () =>
+      Effect.tryPromise({
+        try: async (signal) => {
+          events.emit("checking-for-update");
+          offer = await checkForkRelease(current, signal);
+          if (offer) events.emit("update-available", offer);
+          else events.emit("update-not-available");
+        },
+        catch: (cause) => new Updater.ElectronUpdaterCheckForUpdatesError({ channel, cause }),
+      }),
     downloadUpdate: Effect.tryPromise({
       try: async (signal) => {
         if (!offer) throw new Error("Check for a fork update first.");
@@ -47,6 +48,8 @@ export function forkMacUpdater(
       },
       catch: (cause) => new Updater.ElectronUpdaterDownloadUpdateError({ channel, cause }),
     }),
+    // The fork stages a DMG in quitAndInstall. Electron prepares only its own ZIP feed.
+    prepareInstall: Effect.void,
     quitAndInstall: (options) =>
       Effect.tryPromise({
         try: async () => {

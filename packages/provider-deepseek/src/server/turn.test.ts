@@ -10,7 +10,7 @@ import {
   secretSettingsFields,
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { ProviderAdapterV2Event } from "@t3tools/provider-core/server/ProviderAdapter";
+import { ProviderAdapterEvent } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -26,7 +26,7 @@ const harness = Effect.gen(function* () {
   const threadId = ThreadId.make("app");
   const providerSessionId = ProviderSessionId.make("session");
   const instanceId = ProviderInstanceId.make("deepseek");
-  const events: ProviderAdapterV2Event[] = [];
+  const events: ProviderAdapterEvent[] = [];
   const responses: unknown[] = [];
   let receive: Parameters<Sdk["listen"]>[0];
   const turn = makeTurn(
@@ -71,7 +71,7 @@ const harness = Effect.gen(function* () {
     },
     ids,
     (event) => {
-      Schema.encodeSync(ProviderAdapterV2Event)(event);
+      Schema.encodeSync(ProviderAdapterEvent)(event);
       events.push(event);
     },
     time,

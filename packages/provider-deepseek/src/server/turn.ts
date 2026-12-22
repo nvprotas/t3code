@@ -51,7 +51,7 @@ const decodeQuestions = Schema.decodeUnknownEffect(questionList);
 
 function questionAnswer(
   questions: ReadonlyArray<OrchestrationV2UserInputQuestion>,
-  response: ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput,
+  response: ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput,
 ) {
   if (!response.answers || response.decision === "cancel" || response.decision === "decline")
     return { cancelled: true };
@@ -86,11 +86,11 @@ interface Pending {
   readonly rpcId: string | number;
   readonly item: RequestItem;
 }
-type Emitter = (event: ProviderAdapter.ProviderAdapterV2Event) => void;
+type Emitter = (event: ProviderAdapter.ProviderAdapterEvent) => void;
 
 export function makeTurn(
   input: Pick<
-    ProviderAdapter.ProviderAdapterV2TurnInput,
+    ProviderAdapter.ProviderAdapterTurnInput,
     | "threadId"
     | "runId"
     | "providerThread"
@@ -277,7 +277,7 @@ export function makeTurn(
     entry: Pending,
     time: DateTime.Utc,
     resolved: boolean,
-    response?: ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput,
+    response?: ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput,
   ) {
     pending.delete(entry.request.id);
     emit({
@@ -418,7 +418,7 @@ export function makeTurn(
     emit({ type: "runtime_request.updated", driver, threadId, runtimeRequest: request });
   });
   const respond = Effect.fn("DeepSeek.respond")(function* (
-    response: ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput,
+    response: ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput,
   ) {
     const time = yield* DateTime.now;
     const entry = pending.get(response.requestId);

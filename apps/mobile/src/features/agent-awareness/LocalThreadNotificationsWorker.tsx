@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { AsyncResult } from "effect/reactivity";
 import * as Notifications from "expo-notifications";
+import { useMessages } from "gt-react-native";
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 
@@ -31,6 +32,7 @@ interface ThreadEntry {
 }
 
 function EnabledLocalNotifications() {
+  const m = useMessages();
   const threads = useThreadShells();
   const environments = useWorkspaceEnvironments();
   const previous = useRef(new Map<string, ThreadEntry>());
@@ -60,7 +62,7 @@ function EnabledLocalNotifications() {
         next.set(key, prior);
         continue;
       }
-      const { mark, title } = evaluateThreadNotification(thread, prior?.mark);
+      const { mark, title } = evaluateThreadNotification(thread, prior?.mark, m);
       next.set(key, { raw: thread.source, subagentRequest, mark });
       if (title === null) continue;
       void Notifications.scheduleNotificationAsync({
@@ -76,7 +78,7 @@ function EnabledLocalNotifications() {
       });
     }
     previous.current = next;
-  }, [environments, threads]);
+  }, [environments, m, threads]);
 
   return Platform.OS === "android" ? <LocalAgentActivityWorker /> : null;
 }

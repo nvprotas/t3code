@@ -3,13 +3,13 @@ import { sshTargetKey } from "@t3tools/client-runtime/connection";
 import type { DesktopSshEnvironmentTarget, EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { msg, T, useGT } from "gt-react-native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import {
@@ -30,7 +30,7 @@ import { SshKeyPicker } from "./SshKeyPicker";
 import { sshDiagnosticsText, sshNativeErrorCode } from "../../connection/ssh/diagnostics";
 import { useConnectionController } from "./useConnectionController";
 
-function sshErrorMessage(error: unknown): string {
+function sshErrorMessage(error: unknown, m: MessageResolver): string {
   if (sshNativeErrorCode(error) === "SSH_KEY_INVALID") {
     return m(msg("This private key could not be read. Use an OpenSSH, PEM, or PuTTY private key."));
   }
@@ -60,6 +60,7 @@ export function SshConnectionForm({
   readonly expectedEnvironmentId: EnvironmentId | undefined;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const { connectSsh } = useConnectionController();
   const [host, setHost] = useState("");
@@ -136,7 +137,7 @@ export function SshConnectionForm({
         }
       })
       .catch((cause: unknown) => {
-        if (owned.mounted) setError(sshErrorMessage(cause));
+        if (owned.mounted) setError(sshErrorMessage(cause, m));
       })
       .finally(finishOperation);
   };
@@ -209,7 +210,7 @@ export function SshConnectionForm({
         }
       })
       .catch((cause: unknown) => {
-        if (owned.mounted) setError(sshErrorMessage(cause));
+        if (owned.mounted) setError(sshErrorMessage(cause, m));
       })
       .finally(finishOperation);
   };

@@ -1,13 +1,12 @@
 import * as Clipboard from "expo-clipboard";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
-import { msg, T, useGT } from "gt-react-native";
+import { getMessages, msg, T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { m } from "../../i18n/messages";
 import { sshNative, type SshKeyInfo } from "../../connection/ssh/native";
 import { ConnectionFormField } from "./ConnectionFormField";
 
@@ -24,6 +23,7 @@ async function importSshKeyFile() {
   const file = new File(result.assets[0]!.uri);
   let text: string;
   try {
+    const m = await getMessages();
     if (file.size > MAX_KEY_BYTES) {
       throw new Error(m(msg("Choose a private key file no larger than 64 KiB.")));
     }

@@ -62,8 +62,8 @@ function permissionMode(mode: RuntimeMode) {
 
 const encodeSessionKey = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
-type TurnInput = ProviderAdapter.ProviderAdapterV2TurnInput;
-type Policy = ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+type TurnInput = ProviderAdapter.ProviderAdapterTurnInput;
+type Policy = ProviderAdapter.ProviderAdapterRuntimePolicy;
 type Live = {
   sdk: Sdk;
   scope: Scope.Closeable;
@@ -151,7 +151,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
     if (plan) live.plan = undefined;
   });
 
-  return ProviderAdapter.ProviderAdapterV2.of({
+  return ProviderAdapter.ProviderAdapter.of({
     driver,
     instanceId,
     getCapabilities: Effect.fn("DeepSeek.getCapabilities")(() => Effect.succeed(capabilities)),
@@ -159,7 +159,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
       Effect.succeed({ type: "restart_session" as const }),
     ),
     openSession: Effect.fn("DeepSeek.openSession")(function* (
-      input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+      input: ProviderAdapter.ProviderAdapterOpenSessionInput,
     ) {
       if (!settings.enabled) return yield* protocolError("DeepSeek Harness is disabled");
       const scope = yield* Effect.scope;
@@ -182,8 +182,8 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
         updatedAt: now,
         lastError: null,
       };
-      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event, Cause.Done>();
-      const emit = (event: ProviderAdapter.ProviderAdapterV2Event) => {
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent, Cause.Done>();
+      const emit = (event: ProviderAdapter.ProviderAdapterEvent) => {
         if (event.type === "provider_thread.updated") attached = event.providerThread;
         Queue.offerUnsafe(events, event);
       };
@@ -214,6 +214,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
         const key = encodeSessionKey([
           modelRoute(modelSelection),
           mode,
+          ProviderAdapter.runtimePolicyEnvironmentKey(policy),
           mcp?.tools?.fingerprint,
           mcp?.providerSessionId,
         ]);
@@ -223,7 +224,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
         const acquire = Effect.gen(function* () {
           const sdk = yield* openSdk({
             settings,
-            env,
+            env: { ...env, ...ProviderAdapter.runtimePolicyEnvironment(policy) },
             cwd,
             modelSelection,
             permissionMode: mode,
@@ -252,7 +253,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
         );
       });
       const register = Effect.fn("DeepSeek.register")(function* (
-        args: ProviderAdapter.ProviderAdapterV2EnsureThreadInput,
+        args: ProviderAdapter.ProviderAdapterEnsureThreadInput,
       ) {
         const previous = args.forceNewNativeThread ? undefined : args.existingProviderThread;
         if (
@@ -355,7 +356,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
           Effect.forkIn(scope),
         );
       });
-      const runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime = {
+      const runtime: ProviderAdapter.ProviderAdapterSessionRuntime = {
         driver,
         instanceId,
         providerSessionId,
