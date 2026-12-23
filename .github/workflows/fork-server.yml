@@ -12,14 +12,14 @@ jobs:
   build:
     if: github.repository == 'nvprotas/t3code'
     name: ${{ matrix.key }}
-    runs-on: ${{ matrix.runner }}
+    # Keep the matrix identity stable so retrying the DMG can reuse a successful Mac server.
+    runs-on: ${{ matrix.runner || (github.run_attempt == 1 && 'macos-26' || 'macos-15') }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - key: darwin-arm64
-            runner: ${{ github.run_attempt == 1 && 'macos-26' || 'macos-15' }}
             platform: mac
             arch: arm64
           - { key: linux-x64, runner: ubuntu-24.04, platform: linux, arch: x64 }

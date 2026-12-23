@@ -4,6 +4,9 @@ name: Android SSH APK
 # Drop before proposing anything upstream.
 on:
   workflow_call:
+    outputs:
+      version:
+        value: ${{ jobs.apk.outputs.version }}
     secrets:
       ANDROID_KEYSTORE_B64:
         required: true
@@ -11,16 +14,10 @@ on:
         required: true
       ANDROID_KEY_ALIAS:
         required: true
-  push:
-    branches:
-      - android-ssh
-      - android-ssh-v0.1.11
-      - android-ssh-v0.1.12
-      - android-ssh-v0.1.13
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-ssh-apk-${{ github.ref }}
@@ -55,6 +52,8 @@ jobs:
     name: Check and build APK
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       APP_VARIANT: preview
       EXPO_NO_GIT_STATUS: "1"
@@ -192,6 +191,7 @@ jobs:
             version="$version-build.$GITHUB_RUN_NUMBER"
           fi
           echo "T3CODE_MOBILE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Generate Android project
         if: ${{ !cancelled() && steps.version.outcome == 'success' }}
@@ -235,9 +235,9 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          paths="apps/mobile/modules/t3-ssh apps/mobile/modules/t3-agent-notifications"
+          paths=(apps/mobile/modules/t3-ssh apps/mobile/modules/t3-agent-notifications)
           if [ "$GITHUB_EVENT_NAME" = push ] && git fetch --no-tags --depth=1 origin "$BEFORE" 2>/dev/null \
-            && git diff --quiet FETCH_HEAD HEAD -- $paths; then
+            && git diff --quiet FETCH_HEAD HEAD -- "${paths[@]}"; then
             echo "tests=false" >> "$GITHUB_OUTPUT"
           else
             echo "tests=true" >> "$GITHUB_OUTPUT"
@@ -260,13 +260,13 @@ jobs:
         run: |
           set -o pipefail
           cd android
-          tasks="app:assembleRelease"
+          tasks=(app:assembleRelease)
           if [ "$NATIVE_TESTS" = true ]; then
-            tasks=":t3-ssh:testDebugUnitTest :t3-agent-notifications:testDebugUnitTest $tasks --continue"
+            tasks=(:t3-ssh:testDebugUnitTest :t3-agent-notifications:testDebugUnitTest app:assembleRelease --continue)
           fi
           # A failed test still fails the step, after the APK is copied for device testing.
           status=0
-          ./gradlew $tasks --init-script "$RUNNER_TEMP/maven-central-mirror.init.gradle" -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 --max-workers=4 --build-cache --profile -x lintVitalRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log" || status=$?
+          ./gradlew "${tasks[@]}" --init-script "$RUNNER_TEMP/maven-central-mirror.init.gradle" -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64 --max-workers=4 --build-cache --profile -x lintVitalRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build.log" || status=$?
           ccache --show-stats -v
           mkdir -p ../build-output
           cp app/build/outputs/apk/release/app-release.apk ../build-output/t3code-ssh.apk
@@ -310,7 +310,7 @@ jobs:
           keystore="$RUNNER_TEMP/release.jks"
           trap 'rm -f "$keystore"' EXIT
           printf '%s' "$ANDROID_KEYSTORE_B64" | base64 -d > "$keystore"
-          build_tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          build_tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           apk=apps/mobile/build-output/t3code-ssh.apk
           "$build_tools/apksigner" sign \
             --ks "$keystore" \
@@ -322,29 +322,13 @@ jobs:
           "$build_tools/apksigner" verify --print-certs "$apk" | grep -E 'DN|SHA-256'
 
       - name: Upload APK
-        if: ${{ !cancelled() && (!startsWith(github.ref_name, 'release/v') || steps.sign.outcome == 'success') }}
+        if: ${{ !cancelled() && (!startsWith(github.ref_name, 'release/v') || (success() && steps.sign.outcome == 'success')) }}
         uses: actions/upload-artifact@v7
         with:
           name: t3code-android-ssh
           path: apps/mobile/build-output/t3code-ssh.apk
           if-no-files-found: error
           retention-days: 14
-
-      # A fresh release per successful build: watchers (Watch > Custom > Releases)
-      # get a notification with a direct APK link, which artifacts cannot give.
-      # The tag deliberately does not start with "v": upstream release tooling
-      # treats every v* tag as a desktop release.
-      - name: Publish release
-        if: ${{ success() && !startsWith(github.ref_name, 'release/v') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "android-ssh-v$T3CODE_MOBILE_VERSION" \
-            apps/mobile/build-output/t3code-ssh.apk \
-            --prerelease \
-            --target "${{ github.sha }}" \
-            --title "Android SSH v$T3CODE_MOBILE_VERSION" \
-            --notes "Commit ${{ github.sha }}"
 
       # Decodes R8-obfuscated crash traces from this build.
       - name: Upload R8 mapping

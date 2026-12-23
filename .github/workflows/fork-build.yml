@@ -1,0 +1,29 @@
+name: Fork build
+
+on:
+  push:
+    branches: ["release/v*-fork.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'nvprotas/t3code' && !github.event.deleted
+    uses: ./.github/workflows/gitverse.yml
+  itsaplan:
+    if: github.repository == 'nvprotas/t3code' && !github.event.deleted
+    uses: ./.github/workflows/itsaplan.yml
+  servers:
+    if: github.repository == 'nvprotas/t3code' && !github.event.deleted
+    uses: ./.github/workflows/fork-server.yml
+  desktop:
+    if: github.repository == 'nvprotas/t3code' && !github.event.deleted
+    uses: ./.github/workflows/fork-dmg.yml
+  android:
+    if: github.repository == 'nvprotas/t3code' && !github.event.deleted
+    uses: ./.github/workflows/android-ssh-apk.yml
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

@@ -1,5 +1,22 @@
 # Release Runbook
 
+## Fork releases
+
+In `nvprotas/t3code`, push a branch named `release/vX.Y.Z-fork.N` containing `fork-build.yml` to run **Fork build**. It checks the code and stores three server archives, the Apple Silicon DMG and the signed APK in Actions. Older branches with a push trigger in `fork-release.yml` still publish automatically.
+
+Set `run_id` to the numeric ID from the build URL (`/actions/runs/<id>`). Run **Fork release** from a branch containing the manual workflow. Use the CLI while the workflow is absent from the default branch.
+
+```sh
+branch=$(git branch --show-current)
+gh workflow run fork-release.yml -R nvprotas/t3code --ref "$branch" -f run_id="$run_id"
+```
+
+By default this checks the packages and displays their checksums. **To publish**, repeat the command with `-f publish=true`. The tag uses the build's commit and version. The workflow verifies all six uploads in a draft before making the prerelease public. If an upload failed, inspect the draft and remove only the incomplete draft before retrying.
+
+Use the same run ID after retrying failed jobs. A Mac retry that never received a runner can reuse its earlier success in that run. A failed check or missing package blocks publication. Publish within the APK's 14-day retention period.
+
+## Upstream releases
+
 Unified release workflow: `.github/workflows/release.yml`. Beta is a product label, not a release channel—channels remain `stable` and `nightly` (plus `preview` for maintainer test builds).
 
 ## Channels and triggers
