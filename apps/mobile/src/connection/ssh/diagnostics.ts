@@ -1,5 +1,5 @@
 import { sshTargetKey, type ConnectionAttemptError } from "@t3tools/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 
 /**
  * Error codes the native module rejects with (`error.code`). Authentication and

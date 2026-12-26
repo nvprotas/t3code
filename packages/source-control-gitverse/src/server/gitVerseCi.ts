@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import type { PullRequestCheck, PullRequestCheckStatus } from "@t3tools/contracts";
+import type { PullRequestCheck, PullRequestCheckStatus } from "@t3tools/contracts/pullRequest";
 
 export const Run = Schema.Struct({
   id: Schema.Int,

@@ -1,6 +1,7 @@
 import { sshTargetKey } from "@t3tools/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget, EnvironmentId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { SavedSshProfile } from "../../connection/ssh/profileStore";
 import type { SshKeyInfo } from "../../connection/ssh/native";

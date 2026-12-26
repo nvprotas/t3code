@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { makeSshCredentialStore } from "./credentialStore";
 import { makeSshProfiles } from "./profileStore";
 

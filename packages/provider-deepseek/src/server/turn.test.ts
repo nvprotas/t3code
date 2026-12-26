@@ -1,14 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   NodeId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
   ThreadId,
-  secretSettingsFields,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { secretSettingsFields } from "@t3tools/contracts/settings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { ProviderAdapterEvent } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as SecureRandom from "effect/crypto/SecureRandom";

@@ -233,6 +233,183 @@ ensure_remote_node_path() {
 }
 `;
 
+export const REMOTE_LOCK_SCRIPT = `t3_claim_guard() {
+  if command -v flock >/dev/null 2>&1; then
+    flock -n 9
+  elif command -v perl >/dev/null 2>&1; then
+    # macOS ships Perl but no flock command.
+    perl -MFcntl=:flock -e 'flock(STDOUT, LOCK_EX | LOCK_NB) or do {
+      exit 1 if $!{EWOULDBLOCK};
+      die "Failed to lock $ARGV[0]: $!\\n";
+    }' "$1" >&9
+  else
+    T3_GUARDED=0
+  fi
+}
+T3_LOCK_HELD=0
+T3_BREAK_HELD=0
+t3_release_lock() {
+  if [ "$T3_LOCK_HELD" = 1 ] && [ "$(cat "$1" 2>/dev/null || true)" = "$$" ]; then
+    if [ "$T3_GUARDED" = 1 ]; then
+      rm -f "$1"
+    else
+      # A waiter with a different PATH may have flock. Keep it from
+      # reclaiming our PID while this unguarded unlink is pending.
+      : >> "$1.releasing.$$"
+      rm -f "$1"
+      rm -f "$1.releasing.$$"
+    fi
+  fi
+  T3_LOCK_HELD=0
+  if [ "$T3_BREAK_HELD" = 1 ]; then
+    rm -f "$1.break"
+    T3_BREAK_HELD=0
+  fi
+  exec 9>&-
+}
+t3_pid_alive() {
+  case "$1" in "" | 0* | *[!0-9]*) return 1 ;; esac
+  kill -0 "$1" 2>/dev/null
+}
+t3_acquire_lock() {
+  # Keep the guard inode in place. Even if the shell dies mid-release, its
+  # rm inherits fd 9 and excludes the next owner until the unlink completes.
+  exec 9>>"$1.guard"
+  T3_GUARDED=1
+  T3_LOCK_WAITED=0
+  T3_LOCK_UNOWNED=0
+  T3_BREAK_UNOWNED=0
+  T3_WRITE_FAILURES=0
+  while true; do
+    T3_RC=0
+    t3_claim_guard "$1" || T3_RC=$?
+    if [ "$T3_RC" -gt 1 ]; then exit 1; fi
+    # Older launchers serialize stale removal only on .break. Claim it
+    # before reading the PID, or leave an abandoned marker in place.
+    if [ "$T3_RC" = 0 ] && [ "$T3_BREAK_HELD" = 0 ]; then
+      if (umask 077; set -C; { printf '%s\\n' "$$" || { rm -f "$1.break"; exit 3; }; } >"$1.break") 2>/dev/null; then
+        T3_BREAK_HELD=1
+      elif [ "$?" = 3 ] || ! T3_BREAK_OWNER="$(cat "$1.break" 2>/dev/null)"; then
+        T3_RC=3
+        T3_WRITE_PATH="$1.break"
+      elif [ -z "$T3_BREAK_OWNER" ]; then
+        T3_BREAK_UNOWNED=$((T3_BREAK_UNOWNED + 1))
+        if [ "$T3_BREAK_UNOWNED" -lt 5 ]; then T3_RC=1; fi
+      else
+        T3_BREAK_UNOWNED=0
+        if t3_pid_alive "$T3_BREAK_OWNER"; then T3_RC=1; fi
+      fi
+    fi
+    if [ "$T3_RC" = 0 ]; then
+      if [ "$T3_GUARDED" = 0 ] && [ "$T3_BREAK_HELD" = 0 ]; then
+        printf 'Cannot safely recover %s.break. If no %s is running, remove %s.break and retry.\\n' "$1" "$4" "$1" >&2
+        exit 1
+      fi
+      T3_UNSAFE=0
+      if [ -d "$1" ] && [ ! -L "$1" ] && [ "$4" = installation ]; then
+        # Older installers rename pid.tmp to pid and never take the guard.
+        T3_ENTRY=
+        if [ -e "$1/pid" ]; then T3_ENTRY=pid
+        elif [ -e "$1/pid.tmp" ]; then T3_ENTRY=pid.tmp
+        fi
+        T3_OWNER=
+        T3_STALE=0
+        if [ -n "$T3_ENTRY" ] && { [ ! -f "$1/$T3_ENTRY" ] ||
+          ! T3_OWNER="$(cat "$1/$T3_ENTRY" 2>/dev/null)" || t3_pid_alive "$T3_OWNER"; }; then
+          T3_LOCK_UNOWNED=0
+        elif [ "$T3_ENTRY" != pid ]; then
+          T3_LOCK_UNOWNED=$((T3_LOCK_UNOWNED + 1))
+          if [ "$T3_LOCK_UNOWNED" -ge 5 ]; then T3_STALE=1; fi
+        else
+          T3_LOCK_UNOWNED=0
+          case "$T3_OWNER" in "" | 0* | *[!0-9]*) ;; *) T3_STALE=1 ;; esac
+        fi
+        if [ "$T3_STALE" = 1 ]; then
+          if [ "$T3_GUARDED" = 0 ]; then
+            T3_UNSAFE=1
+          else
+            # Pin the directory across the reread and unlink. A replacement
+            # directory keeps its own pid, and rmdir refuses a late publication.
+            (
+              cd "$1" 2>/dev/null || exit 0
+              if [ "$T3_ENTRY" != pid ] && [ -e pid ]; then exit 0; fi
+              if [ -f "$T3_ENTRY" ] && T3_CURRENT_OWNER="$(cat "$T3_ENTRY" 2>/dev/null)" &&
+                [ "$T3_CURRENT_OWNER" = "$T3_OWNER" ] && ! t3_pid_alive "$T3_CURRENT_OWNER"; then
+                rm -f "$T3_ENTRY"
+              fi
+              if [ . -ef "$1" ]; then rmdir "$1" 2>/dev/null || true; fi
+            )
+          fi
+        fi
+      elif [ -f "$1" ] && T3_OWNER="$(cat "$1" 2>/dev/null)"; then
+        if [ -z "$T3_OWNER" ]; then
+          T3_LOCK_UNOWNED=$((T3_LOCK_UNOWNED + 1))
+        else
+          T3_LOCK_UNOWNED=0
+        fi
+        if { [ -n "$T3_OWNER" ] || [ "$T3_LOCK_UNOWNED" -ge 5 ]; } && ! t3_pid_alive "$T3_OWNER"; then
+          if [ "$T3_GUARDED" = 0 ] || [ -e "$1.releasing.$T3_OWNER" ]; then T3_UNSAFE=1; fi
+          if ! T3_CURRENT_OWNER="$(cat "$1" 2>/dev/null)" || [ "$T3_CURRENT_OWNER" != "$T3_OWNER" ]; then
+            T3_UNSAFE=0
+          elif [ "$T3_UNSAFE" = 0 ] && [ "$4" = installation ]; then
+            # Old installers can replace the file without taking either guard.
+            # Update the opened inode only. Trailing newlines cover a longer old PID.
+            if [ ! -L "$1" ] && (
+              [ "$(cat "$1" 2>/dev/null)" = "$T3_OWNER" ] || exit 1
+              printf '%s\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n' "$$" >&8 || exit 3
+            ) 8<>"$1"; then
+              if [ "$(cat "$1" 2>/dev/null)" = "$$" ]; then
+                T3_LOCK_HELD=1
+                return 0
+              fi
+            elif [ "$?" = 3 ]; then
+              T3_RC=3
+              T3_WRITE_PATH="$1"
+            fi
+          elif [ "$T3_UNSAFE" = 0 ]; then
+            rm -f "$1"
+          fi
+        fi
+      else
+        T3_LOCK_UNOWNED=0
+      fi
+      if [ "$T3_UNSAFE" = 1 ]; then
+        printf 'Cannot safely recover %s. If no %s is running, remove %s and retry.\\n' "$1" "$4" "$1" >&2
+        exit 1
+      fi
+      # Desktop also claims the PID file with exclusive create.
+      if [ ! -e "$1" ]; then
+        if (umask 077; set -C; { printf '%s\\n' "$$" || exit 3; } >"$1") 2>/dev/null; then
+          T3_LOCK_HELD=1
+          return 0
+        elif [ "$?" = 3 ]; then
+          if [ "$T3_GUARDED" = 0 ]; then
+            printf 'Failed to write lock %s. If no %s is running, remove %s and retry.\\n' "$1" "$4" "$1" >&2
+            exit 1
+          fi
+          rm -f "$1"
+          T3_RC=3
+        elif [ ! -e "$1" ]; then
+          T3_RC=3
+        fi
+        T3_WRITE_PATH="$1"
+      fi
+    fi
+    if [ "$T3_RC" = 3 ]; then
+      T3_WRITE_FAILURES=$((T3_WRITE_FAILURES + 1))
+      if [ "$T3_WRITE_FAILURES" -gt 5 ] || [ "$T3_LOCK_WAITED" -ge "$2" ]; then
+        printf 'Failed to write lock %s.\\n' "$T3_WRITE_PATH" >&2
+        exit 1
+      fi
+    fi
+    if [ "$T3_LOCK_WAITED" -ge "$2" ]; then break; fi
+    sleep 1
+    T3_LOCK_WAITED=$((T3_LOCK_WAITED + 1))
+  done
+  printf 'Another %s %s has held %s for too long.\\n' "$3" "$4" "$1" >&2
+  exit 1
+}`;
+
 const REMOTE_RUNNER_SCRIPT = `#!/bin/sh
 set -eu
 @@T3_NODE_ENV_SCRIPT@@
@@ -266,37 +443,18 @@ T3_RUNTIME_DIR="$HOME/.t3/runtime/versions/$T3_ARCHIVE_VERSION"
 t3_runtime_ready() {
   [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ]
 }
-if ! t3_runtime_ready; then
-  mkdir -p "$HOME/.t3/runtime/versions"
-  T3_LOCK="$HOME/.t3/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
-  # uutils mkdir can report success on EEXIST, so use shell noclobber.
-  # An empty lock gets a short grace period for its owner to publish a PID.
-  T3_LOCK_WAITED=0
-  T3_LOCK_UNOWNED=0
-  while ! (set -C; printf '%s\\n' "$$" > "$T3_LOCK") 2>/dev/null; do
-    T3_LOCK_OWNER="$(cat "$T3_LOCK" 2>/dev/null || true)"
-    if [ -n "$T3_LOCK_OWNER" ]; then
-      T3_LOCK_UNOWNED=0
-      if ! kill -0 "$T3_LOCK_OWNER" 2>/dev/null; then
-        rm -rf "$T3_LOCK"
-        continue
-      fi
-    else
-      T3_LOCK_UNOWNED=$((T3_LOCK_UNOWNED + 1))
-      if [ "$T3_LOCK_UNOWNED" -ge 5 ]; then
-        rm -rf "$T3_LOCK"
-        continue
-      fi
-    fi
-    if [ "$T3_LOCK_WAITED" -ge @@T3_ARCHIVE_LOCK_WAIT_SECONDS@@ ]; then
-      printf 'Another t3 %s installation has held %s for too long.\\n' "$T3_ARCHIVE_VERSION" "$T3_LOCK" >&2
-      exit 1
-    fi
-    sleep 1
-    T3_LOCK_WAITED=$((T3_LOCK_WAITED + 1))
-  done
-  trap 'rm -rf "$T3_LOCK"' EXIT
-fi
+if t3_runtime_ready; then exec "$T3_RUNTIME_DIR/t3" "$@"; fi
+mkdir -p "$HOME/.t3/runtime/versions"
+T3_LOCK="$HOME/.t3/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
+T3_STAGING=
+${REMOTE_LOCK_SCRIPT}
+t3_cleanup_install() {
+  if [ -n "$T3_STAGING" ]; then rm -rf "$T3_STAGING"; fi
+  t3_release_lock "$T3_LOCK"
+}
+trap t3_cleanup_install EXIT
+trap 'exit 1' HUP INT PIPE TERM
+t3_acquire_lock "$T3_LOCK" @@T3_ARCHIVE_LOCK_WAIT_SECONDS@@ "t3 $T3_ARCHIVE_VERSION" installation
 if ! t3_runtime_ready; then
   # Keep aligned with CLI_ARCHIVE_PLATFORM_KEYS in packages/shared/src/cliRelease.ts.
   case "$(uname -s) $(uname -m)" in
@@ -311,7 +469,6 @@ if ! t3_runtime_ready; then
     exit 1
   fi
   T3_STAGING="$(mktemp -d "$HOME/.t3/runtime/versions/.staging-XXXXXX")"
-  trap 'rm -rf "$T3_STAGING" "$T3_LOCK"' EXIT
   t3_fetch() {
     if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 30 --max-time "$3" "$1" -o "$2"
     elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
@@ -349,10 +506,8 @@ if ! t3_runtime_ready; then
   rm -rf "$T3_RUNTIME_DIR"
   mv "$T3_STAGING" "$T3_RUNTIME_DIR"
 fi
-if [ -n "\${T3_LOCK:-}" ]; then
-  rm -rf "$T3_LOCK"
-  trap - EXIT
-fi
+t3_release_lock "$T3_LOCK"
+trap - EXIT HUP INT PIPE TERM
 exec "$T3_RUNTIME_DIR/t3" "$@"
 `;
 

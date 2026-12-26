@@ -2,7 +2,7 @@ import {
   SourceControlProviderError,
   SourceControlProviderKind,
   type ChangeRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import {

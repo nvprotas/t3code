@@ -1,4 +1,5 @@
-import { GitRefName, SourceControlProviderKind, type ChangeRequest } from "@t3tools/contracts";
+import { GitRefName } from "@t3tools/contracts/baseSchemas";
+import { SourceControlProviderKind, type ChangeRequest } from "@t3tools/contracts/sourceControl";
 import type { SourceControlRefSelector } from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

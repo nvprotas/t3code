@@ -37,6 +37,14 @@ describe("OtelEnvironment", () => {
       resourceAttributes: { team: "core", message: "hello world" },
       warnings: [],
     },
+    {
+      name: "trims whitespace around keys and values without touching encoded spaces",
+      env: {
+        OTEL_RESOURCE_ATTRIBUTES: "team=core, host.name = build-7 ,message=%20kept%20",
+      },
+      resourceAttributes: { team: "core", "host.name": "build-7", message: " kept " },
+      warnings: [],
+    },
   ])("resource attributes: $name", ({ env, resourceAttributes, warnings }) =>
     Effect.gen(function* () {
       const resolved = yield* load(env);
@@ -237,6 +245,8 @@ describe("isRelayTracingEnabled", () => {
 
   it("defaults off and respects the T3CODE SDK override of the standard kill switch", () => {
     assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}));
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ T3CODE_TELEMETRY_TIER: "full" }));
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled(enabled, { configuredTier: "off" }));
     assert.isFalse(
       OtelEnvironment.isRelayTracingEnabled({ ...enabled, OTEL_SDK_DISABLED: "true" }),
     );
@@ -279,4 +289,55 @@ describe("isRelayTracingEnabled", () => {
       );
     }),
   );
+});
+
+describe("resolveTelemetryStatus", () => {
+  const enabled = { T3CODE_TELEMETRY_ENABLED: "true" };
+  const tierOf = (
+    env: Record<string, string>,
+    configuredTier?: "off" | "minimal" | "full",
+    deniedByPolicy?: string,
+  ) => {
+    const status = OtelEnvironment.resolveTelemetryStatus({ env, configuredTier, deniedByPolicy });
+    return [status.effectiveTier, status.lockDetail ?? null] as const;
+  };
+
+  it("requires explicit consent before using the saved choice or an environment tier", () => {
+    assert.deepStrictEqual(tierOf({}), ["off", "T3CODE_TELEMETRY_ENABLED"]);
+    assert.deepStrictEqual(tierOf({ T3CODE_TELEMETRY_TIER: "full" }, "full"), [
+      "off",
+      "T3CODE_TELEMETRY_ENABLED",
+    ]);
+    assert.deepStrictEqual(tierOf(enabled), ["minimal", null]);
+    assert.deepStrictEqual(tierOf(enabled, "full"), ["full", null]);
+    assert.deepStrictEqual(tierOf(enabled, "off"), ["off", null]);
+  });
+
+  it("lets an opt-out win over every opt-in", () => {
+    assert.deepStrictEqual(tierOf({ ...enabled, T3CODE_TELEMETRY_TIER: "full" }, "full", "Acme"), [
+      "off",
+      "Acme",
+    ]);
+    assert.deepStrictEqual(
+      tierOf({ ...enabled, DO_NOT_TRACK: "1", T3CODE_TELEMETRY_TIER: "full" }),
+      ["off", "DO_NOT_TRACK"],
+    );
+    assert.deepStrictEqual(
+      tierOf({ T3CODE_TELEMETRY_ENABLED: "false", T3CODE_TELEMETRY_TIER: "full" }),
+      ["off", "T3CODE_TELEMETRY_ENABLED"],
+    );
+    assert.deepStrictEqual(tierOf({ CI: "true" }, "full"), ["off", "CI"]);
+  });
+
+  it("locks to the environment's tier, and reads an unknown tier as off", () => {
+    assert.deepStrictEqual(tierOf({ ...enabled, T3CODE_TELEMETRY_TIER: "Full" }, "off"), [
+      "full",
+      "T3CODE_TELEMETRY_TIER",
+    ]);
+    assert.deepStrictEqual(tierOf({ ...enabled, T3CODE_TELEMETRY_TIER: "everything" }, "full"), [
+      "off",
+      "T3CODE_TELEMETRY_TIER",
+    ]);
+    assert.deepStrictEqual(tierOf({ ...enabled, CI: "true" }, "off"), ["off", null]);
+  });
 });

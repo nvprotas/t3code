@@ -1,13 +1,12 @@
 import {
   AuthAccessTokenType,
-  type AuthClientPresentationMetadata,
   AuthEnvironmentBootstrapTokenType,
   AuthTokenExchangeGrantType,
-  type ClientConnectionMethod,
+  type AuthClientPresentationMetadata,
   type AuthEnvironmentScope,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -38,19 +37,6 @@ const clientMetadataTokenExchangeFields = (
       ? { client_os: displayOs }
       : {}),
   };
-};
-
-export const appendClientConnectionParams = (
-  url: URL,
-  clientMetadata: AuthClientPresentationMetadata | undefined,
-  connectionMethod?: ClientConnectionMethod,
-): void => {
-  if (clientMetadata?.surface) {
-    url.searchParams.set("clientSurface", clientMetadata.surface);
-  }
-  if (connectionMethod) {
-    url.searchParams.set("connectionMethod", connectionMethod);
-  }
 };
 
 export const exchangeRemoteDpopAccessToken = Effect.fn(
@@ -212,26 +198,38 @@ export const issueRemoteDpopWebSocketTicket = Effect.fn(
   );
 });
 
-function rpcSocketUrl(wsBaseUrl: string): URL {
+const CLIENT_ANALYTICS_PARAMS = [
+  "clientSurface",
+  "clientAppVersion",
+  "clientDeviceType",
+  "clientOs",
+  "clientWebDeployment",
+  "clientBrowser",
+  "clientOsMajorVersion",
+  "clientDeviceModel",
+  "connectionMethod",
+  "clientLabs",
+  "clientOwner",
+  "clientDevice",
+] as const;
+
+export function rpcSocketUrl(wsBaseUrl: string): URL {
   const url = new URL(wsBaseUrl);
   if (url.pathname === "" || url.pathname === "/") {
     url.pathname = "/ws";
+  }
+  // Base URLs from saved routes may already carry analytics fields.
+  if (url.search !== "") {
+    for (const name of CLIENT_ANALYTICS_PARAMS) url.searchParams.delete(name);
   }
   return url;
 }
 
 export const resolveDirectBearerWebSocketConnection = Effect.fn(
   "clientRuntime.authorization.resolveDirectBearerWebSocketConnection",
-)((input: {
-  readonly wsBaseUrl: string;
-  readonly bearerToken: string;
-  readonly clientMetadata?: AuthClientPresentationMetadata;
-  readonly connectionMethod?: ClientConnectionMethod;
-}) => {
-  const url = rpcSocketUrl(input.wsBaseUrl);
-  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
+)((input: { readonly wsBaseUrl: string; readonly bearerToken: string }) => {
   return Effect.succeed({
-    socketUrl: url.toString(),
+    socketUrl: rpcSocketUrl(input.wsBaseUrl).toString(),
     socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
   });
 });
@@ -242,8 +240,6 @@ export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
   readonly wsBaseUrl: string;
   readonly httpBaseUrl: string;
   readonly bearerToken: string;
-  readonly clientMetadata?: AuthClientPresentationMetadata;
-  readonly connectionMethod?: ClientConnectionMethod;
   readonly timeoutMs?: number;
 }) {
   const issued = yield* issueRemoteWebSocketTicket({
@@ -255,7 +251,6 @@ export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
 
   const url = rpcSocketUrl(input.wsBaseUrl);
   url.searchParams.set("wsTicket", Redacted.value(issued.ticket));
-  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
   return url.toString();
 });
 
@@ -275,8 +270,6 @@ export const resolveRemoteDpopWebSocketConnectionUrl = Effect.fn(
     readonly url: string;
     readonly accessToken: string;
   }) => Effect.Effect<string, E>;
-  readonly clientMetadata?: AuthClientPresentationMetadata;
-  readonly connectionMethod?: ClientConnectionMethod;
   readonly timeoutMs?: number;
 }) {
   const ticketProof = yield* input.createProof({
@@ -306,6 +299,5 @@ export const resolveRemoteDpopWebSocketConnectionUrl = Effect.fn(
   });
   url.searchParams.set("wsTicket", Redacted.value(issued.ticket));
   url.searchParams.set("dpop", upgradeProof);
-  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
   return url.toString();
 });

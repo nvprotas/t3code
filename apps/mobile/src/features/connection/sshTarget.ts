@@ -1,5 +1,5 @@
 import { connectionRoutes, type ConnectionCatalogEntry } from "@t3tools/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import * as Option from "effect/Option";
 
 export function parseSshTarget(input: {

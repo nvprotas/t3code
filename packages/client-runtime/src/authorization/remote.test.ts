@@ -5,12 +5,13 @@ import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
-import { EnvironmentAuthInvalidError } from "@t3tools/contracts";
+import { EnvironmentAuthInvalidError } from "@t3tools/contracts/environmentHttp";
 import {
   bootstrapRemoteBearerSession,
   exchangeRemoteDpopAccessToken,
   issueRemoteDpopWebSocketTicket,
   issueRemoteWebSocketTicket,
+  resolveDirectBearerWebSocketConnection,
   resolveRemoteDpopWebSocketConnectionUrl,
   resolveRemoteWebSocketConnectionUrl,
 } from "./remote.ts";
@@ -198,7 +199,6 @@ describe("remote environment authorization", () => {
           proofs.push(input);
           return Effect.succeed(`proof-${proofs.length}`);
         },
-        connectionMethod: "relay",
       }).pipe(provideRemoteHttp(fetch.fetchFn));
 
       expectFetchCall(fetch.calls, 1, {
@@ -214,9 +214,7 @@ describe("remote environment authorization", () => {
         },
         { method: "GET", url: "https://remote.example.com/ws", accessToken: "ws-ticket" },
       ]);
-      expect(url).toBe(
-        "wss://remote.example.com/ws?wsTicket=ws-ticket&dpop=proof-2&connectionMethod=relay",
-      );
+      expect(url).toBe("wss://remote.example.com/ws?wsTicket=ws-ticket&dpop=proof-2");
     }),
   );
 
@@ -276,14 +274,6 @@ describe("remote environment authorization", () => {
           wsBaseUrl: "wss://remote.example.com/",
           httpBaseUrl: "https://remote.example.com/",
           bearerToken: "bearer-token",
-          clientMetadata: {
-            surface: "mobile",
-            deviceType: "mobile",
-            os: "Android",
-            osMajorVersion: 15,
-            deviceModel: "Example Phone",
-            appVersion: "1.2.3",
-          },
         }).pipe(
           provideRemoteHttp(fetch.fetchFn),
           Effect.provideService(
@@ -298,7 +288,6 @@ describe("remote environment authorization", () => {
 
       expect(Object.fromEntries(url.searchParams)).toEqual({
         wsTicket: "ws-ticket",
-        clientSurface: "mobile",
       });
       expect(url.toString()).not.toContain("user_connect");
     }),
@@ -335,6 +324,20 @@ describe("remote environment authorization", () => {
         }),
       );
       expect(yield* Fiber.join(fiber)).toMatchObject({ environmentId: "environment-remote" });
+    }),
+  );
+
+  it.effect("strips analytics from saved routes while preserving the endpoint and auth", () =>
+    Effect.gen(function* () {
+      const connection = yield* resolveDirectBearerWebSocketConnection({
+        wsBaseUrl:
+          "wss://remote.example.com/socket?route=local&clientSurface=web&clientOwner=old&clientDevice=old&clientLabs=old&connectionMethod=direct",
+        bearerToken: "bearer-token",
+      });
+      expect(connection).toEqual({
+        socketUrl: "wss://remote.example.com/socket?route=local",
+        socketHeaders: { authorization: "Bearer bearer-token" },
+      });
     }),
   );
 });

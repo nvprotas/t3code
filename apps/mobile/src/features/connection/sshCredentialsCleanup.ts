@@ -1,5 +1,6 @@
 import { sshTargetKey } from "@t3tools/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 
 import { environmentCatalog } from "../../connection/catalog";
 import { deleteSshCredentials, readSshCredentials } from "../../connection/ssh/credentials";

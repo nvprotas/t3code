@@ -1,5 +1,5 @@
 import { sshTargetKey } from "@t3tools/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import type * as SecureStore from "expo-secure-store";
 
 /**

@@ -4,7 +4,7 @@ import type {
   IssueEvent,
   IssueLinkedPullRequest,
   IssueState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
 import { toIsoUtc } from "@t3tools/source-control-core/server/pullRequestUtils";
 import type { TrackerIssueSummary } from "@t3tools/source-control-core/server/IssueTracker";
 

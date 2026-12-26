@@ -12,11 +12,9 @@ import {
   type ConnectionAttemptError,
 } from "@t3tools/client-runtime/connection";
 import type { ClientCapabilities } from "@t3tools/client-runtime/platform";
-import type {
-  DesktopSshEnvironmentTarget,
-  EnvironmentId,
-  ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { extractJsonObject, fromLenientJson } from "@t3tools/shared/schemaJson";
 import { buildMobilePairingScript, REMOTE_RUNTIME_DISCOVERY_SCRIPT } from "@t3tools/ssh/scripts";

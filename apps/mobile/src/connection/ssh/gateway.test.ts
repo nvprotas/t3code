@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { RemoteEnvironmentAuthUndeclaredStatusError } from "@t3tools/client-runtime/authorization";
-import { EnvironmentAuthInvalidError, EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentAuthInvalidError } from "@t3tools/contracts/environmentHttp";
 import { buildMobilePairingScript, REMOTE_RUNTIME_DISCOVERY_SCRIPT } from "@t3tools/ssh/scripts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

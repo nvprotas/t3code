@@ -1,4 +1,5 @@
-import { mcpServerVariableRecord, type ModelSelection } from "@t3tools/contracts";
+import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { ProviderAdapterProtocolError } from "@t3tools/provider-core/server/ProviderAdapter";
 import {
   MCP_TOOL_EXPOSURE_HEADER,

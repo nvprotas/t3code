@@ -36,11 +36,15 @@ jobs:
             apps/server/src/cloud/relayTracing.test.ts \
             packages/shared/src/otelEnvironment.test.ts \
             packages/client-runtime/src/authorization/remote.test.ts \
+            packages/client-runtime/src/connection/routes.test.ts \
+            packages/client-runtime/src/connection/outdatedHostUpdate.test.ts \
+            packages/client-runtime/src/state/threadListLayout.test.ts \
             packages/client-runtime/stories/ConnectionLifecycle.story.ts
+          vp test run apps/server/src/mcp/McpHttpServer.test.ts -t "offers agent feedback tools"
           cd apps/desktop
           vp test run src/ipc/methods/window.test.ts -t installRelayTelemetryEnabled
   dmg:
-    if: github.repository == 'nvprotas/t3code' && !startsWith(github.ref_name, 'feat/')
+    if: github.repository == 'nvprotas/t3code' && (startsWith(github.ref_name, 'release/v') || startsWith(github.ref_name, 'build/dmg-v'))
     runs-on: ${{ github.run_attempt == 1 && 'macos-26' || 'macos-15' }}
     timeout-minutes: 60
     env:

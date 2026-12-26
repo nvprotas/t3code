@@ -1,5 +1,9 @@
-import { SourceControlProviderKind, resolvePullRequestAuthorFilter } from "@t3tools/contracts";
-import type { PullRequestCapabilities, PullRequestViewerPermissions } from "@t3tools/contracts";
+import {
+  type PullRequestCapabilities,
+  type PullRequestViewerPermissions,
+  resolvePullRequestAuthorFilter,
+} from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";

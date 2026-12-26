@@ -1,5 +1,9 @@
 import * as Effect from "effect/Effect";
-import type { IssueActor, IssueState, StandaloneIssueTrackerDescriptor } from "@t3tools/contracts";
+import type {
+  IssueActor,
+  IssueState,
+  StandaloneIssueTrackerDescriptor,
+} from "@t3tools/contracts/issue";
 import type {
   IssueScopeTarget,
   IssueTarget,

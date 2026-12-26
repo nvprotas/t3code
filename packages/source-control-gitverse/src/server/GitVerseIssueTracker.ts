@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { IssueTrackerKind, type IssueInvolvement } from "@t3tools/contracts";
+import { IssueTrackerKind, type IssueInvolvement } from "@t3tools/contracts/issue";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import {
   IssueTrackerError,

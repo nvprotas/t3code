@@ -4,11 +4,11 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { threadSortLabels } from "./home-list-filter-menu";
-import type {
-  HomeListFilterMenuEnvironment,
-  HomeListFilterMenuProject,
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  threadSortLabels,
+  type HomeListFilterMenuEnvironment,
+  type HomeListFilterMenuProject,
 } from "./home-list-filter-menu";
 
 export function ThreadListFilters(props: {

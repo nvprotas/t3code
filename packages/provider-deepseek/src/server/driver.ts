@@ -1,4 +1,5 @@
-import { type ProviderInstanceId, TextGenerationError } from "@t3tools/contracts";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,

@@ -1,4 +1,4 @@
-import { IssueTrackerKind } from "@t3tools/contracts";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
 
 export const ITSAPLAN_KIND = IssueTrackerKind.make("itsaplan");
 export const ITSAPLAN_HOST = "itsaplan";

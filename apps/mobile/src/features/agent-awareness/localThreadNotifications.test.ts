@@ -5,7 +5,7 @@ import {
   localAndroidAgentActivity,
   type ThreadNotificationMark,
 } from "./localThreadNotifications";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 type Input = Parameters<typeof evaluateThreadNotification>[0];
 

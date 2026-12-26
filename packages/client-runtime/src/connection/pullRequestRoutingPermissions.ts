@@ -1,6 +1,6 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -11,6 +11,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import type { ConnectionCatalogEntry } from "./catalog.ts";
 import { ConnectionBlockedError, type ConnectionAttemptError } from "./model.ts";
+import { sshTargetKeyParts } from "./routes.ts";
 
 export const PullRequestRoutingPermission = Schema.Literals(["off", "read", "read-write"]);
 export type PullRequestRoutingPermission = typeof PullRequestRoutingPermission.Type;
@@ -49,8 +50,8 @@ function routeConnectionKey(
   const profile = Option.getOrNull(entry.profile);
   if (target._tag === "SshConnectionTarget") {
     if (profile?._tag !== "SshConnectionProfile") return null;
-    const { alias, hostname, username, port } = profile.target;
-    return JSON.stringify([target._tag, target.environmentId, alias, hostname, username, port]);
+    const parts = sshTargetKeyParts(profile.target);
+    return JSON.stringify([target._tag, target.environmentId, ...parts]);
   }
   const baseUrls =
     target._tag === "PrimaryConnectionTarget"

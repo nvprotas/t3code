@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import type { PullRequestComment, PullRequestCommit } from "@t3tools/contracts";
+import type { PullRequestComment, PullRequestCommit } from "@t3tools/contracts/pullRequest";
 import type { ProviderChangeRequest } from "@t3tools/source-control-core/server/PullRequestProvider";
 import { toIsoUtc } from "@t3tools/source-control-core/server/pullRequestUtils";
 

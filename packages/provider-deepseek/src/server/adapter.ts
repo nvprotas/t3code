@@ -1,10 +1,10 @@
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
-  ModelSelection,
   OrchestrationV2ProviderSession,
   OrchestrationV2ProviderThread,
-  ProviderInstanceId,
-  RuntimeMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -140,6 +140,7 @@ export const makeAdapter = Effect.fn("DeepSeek.makeAdapter")(function* (
       yield* command(live, plan ? "/plan" : "/plan off");
       live.plan = plan;
     }
+    yield* turn.onPromptOffer ?? Effect.void;
     // Plain prompts cannot change the T3 permission policy through a native /permission command.
     const receipt = yield* live.sdk.request("session/prompt", {
       sessionId: live.sessionId,

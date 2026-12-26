@@ -1,7 +1,8 @@
-import * as Schema from "effect/Schema";
-import { EnvironmentId, DesktopSshEnvironmentTargetSchema } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DesktopSshEnvironmentTargetSchema } from "@t3tools/contracts/ipc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -9,9 +10,10 @@ import {
   BearerConnectionProfile,
   type ConnectionCatalogEntry,
   type ConnectionRoute,
+  SshConnectionProfile,
 } from "./catalog.ts";
 import { pullRequestRoutingConnectionKey } from "./pullRequestRoutingPermissions.ts";
-import { BearerConnectionTarget, RelayConnectionTarget } from "./model.ts";
+import { BearerConnectionTarget, RelayConnectionTarget, SshConnectionTarget } from "./model.ts";
 import {
   sshTargetKey,
   connectionRouteId,
@@ -91,7 +93,7 @@ describe("connection routes", () => {
     expect(routeKeepsItsHost(RELAY)).toBe(false);
   });
 
-  it("takes large uploads only on loopback and Tailscale routes it reaches itself", () => {
+  it("takes large uploads on direct loopback, LAN and Tailscale routes", () => {
     const connection = (route: ConnectionRoute, httpBaseUrl: string) => ({
       target: route.target,
       httpBaseUrl,
@@ -100,11 +102,10 @@ describe("connection routes", () => {
     expect(direct("http://127.0.0.1:3773/")).toBe(true);
     expect(direct("https://desk.tail1234.ts.net/")).toBe(true);
     expect(direct("http://100.101.102.103:3773/")).toBe(true);
-    expect(direct("http://192.168.1.10:3773/")).toBe(false);
+    expect(direct("http://192.168.1.10:3773/")).toBe(true);
+    expect(direct("http://desk:3773/")).toBe(true);
     expect(direct("https://desk.example.com/")).toBe(false);
-    // A short MagicDNS name also resolves on a LAN, so only the server's view of the peer counts.
-    expect(direct("http://desk:3773/")).toBe(false);
-    expect(isDirectUploadConnection(connection(LAN, "http://desk:3773/"), true)).toBe(true);
+    expect(isDirectUploadConnection(connection(LAN, "https://desk.example.com/"), true)).toBe(true);
     // A relay's address says nothing about the path the bytes take.
     expect(isDirectUploadConnection(connection(RELAY, "http://127.0.0.1:3773/"), true)).toBe(false);
     expect(isDirectUploadConnection(null)).toBe(false);
@@ -360,7 +361,7 @@ describe("learned routes", () => {
 });
 
 describe("SSH route identity", () => {
-  it("preserves direct profile keys and separates identical targets behind different bastions", () => {
+  it("preserves direct profile keys and separates the same target behind distinct bastions", () => {
     const target = { alias: "dev", hostname: "127.0.0.1", username: "dev", port: 22002 };
     const bastion = { alias: "jump", hostname: "jump-a.test", username: "access", port: null };
     expect(sshTargetKey(target)).toBe(JSON.stringify(["dev", "127.0.0.1", "dev", 22002]));
@@ -372,6 +373,19 @@ describe("SSH route identity", () => {
     );
     expect(sshTargetKey({ ...target, bastion })).toBe(
       sshTargetKey({ ...target, bastion: { ...bastion, alias: "renamed", port: 22 } }),
+    );
+    const route = { environmentId: ENVIRONMENT_ID, label: "Desk", connectionId: "ssh" };
+    const trustKey = (endpoint: typeof DesktopSshEnvironmentTargetSchema.Type) =>
+      pullRequestRoutingConnectionKey({
+        enabled: true,
+        target: new SshConnectionTarget(route),
+        profile: Option.some(new SshConnectionProfile({ ...route, target: endpoint })),
+      });
+    expect(trustKey(target)).toBe(
+      JSON.stringify(["SshConnectionTarget", ENVIRONMENT_ID, "dev", "127.0.0.1", "dev", 22002]),
+    );
+    expect(trustKey({ ...target, bastion })).not.toBe(
+      trustKey({ ...target, bastion: { ...bastion, hostname: "jump-b.test" } }),
     );
   });
 });
