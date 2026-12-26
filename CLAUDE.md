@@ -1,3 +1,3 @@
 @AGENTS.md
 
-On this fork's Mac VM, **do not build anything or run heavy tests locally**. Use GitHub Actions for those jobs and follow the VM exceptions in `AGENTS.md` for setup and pre-push checks.
+**Run all builds and heavy tests only in GitHub Actions.** The fork's local setup and verification rules in `AGENTS.md` apply on every machine.
