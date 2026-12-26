@@ -8,7 +8,14 @@ You can think of T3 Code as an open source "bring-your-own-subscription" alterna
 
 **Do not build anything or run heavy tests on this machine.** Use GitHub Actions for builds and resource-intensive checks. Keep local verification lightweight, such as `git diff --check` or a focused test with existing dependencies.
 
-This rule overrides the setup and verification defaults below. Skip automatic `vp i` and local `vp run check:changed`, including before a push. Never push to `release/v*-fork.*` just to run CI. With `fork-build.yml`, a push builds all platforms and [publication is manual](docs/operations/03_release.md#fork-releases). Older branches may still publish automatically.
+This rule overrides the setup and verification defaults below. Skip automatic `vp i` and local `vp run check:changed`, including before a push.
+
+## Fork branches and releases
+
+- Keep `main` as a clean mirror of `upstream/main` (`pingdotgg/t3code`). Update it by fast-forward only.
+- Use `fork` as the permanent development branch. Base `feat/*` and `fix/*` on it. Never rebase or force-push `fork`.
+- For upstream updates, create `sync/vX.Y.Z` from `fork` and merge the stable upstream tag `vX.Y.Z`. Resolve conflicts, verify fork features, then merge back into `fork` without squashing or rebasing.
+- Cut `release/vX.Y.Z-fork.N` from a verified `fork` commit. Start at `N=1` for each upstream version and increment for subsequent releases. Never push a release branch just to run CI. With `fork-build.yml`, a push builds all platforms and [publication is manual](docs/operations/03_release.md#fork-releases). Older branches may still publish automatically.
 
 ## What makes T3 Code special?
 
